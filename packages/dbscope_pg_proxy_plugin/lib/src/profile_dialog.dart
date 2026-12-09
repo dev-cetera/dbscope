@@ -2,6 +2,7 @@ import 'package:dbscope/connection/profile.dart';
 import 'package:flutter/material.dart';
 
 import 'plugin.dart' show kPgProxyKind;
+import 'sign_in.dart';
 
 Future<ConnectionProfile?> showPgProxyDialog(
   BuildContext context, {
@@ -33,6 +34,7 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
   late final TextEditingController _password;
   SslMode _ssl = SslMode.require;
   var _readOnly = false;
+  PgProxySignIn _signIn = PgProxySignIn.databaseLogin;
 
   @override
   void initState() {
@@ -40,11 +42,12 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
     final i = widget.initial;
     _name = TextEditingController(text: i?.name ?? '');
     _proxyUrl = TextEditingController(
-      text: (i?.extra['proxyUrl'] as String?) ?? 'ws://127.0.0.1:8765',
+      text: (i?.extra[PgProxyExtraKeys.proxyUrl] as String?) ?? 'ws://127.0.0.1:8765',
     );
     _sharedSecret = TextEditingController(
-      text: (i?.extra['sharedSecret'] as String?) ?? '',
+      text: (i?.extra[PgProxyExtraKeys.sharedSecret] as String?) ?? '',
     );
+    _signIn = i == null ? PgProxySignIn.databaseLogin : pgProxySignInOf(i);
     _host = TextEditingController(text: i?.host ?? 'localhost');
     _port = TextEditingController(text: '${i?.port ?? 5432}');
     _database = TextEditingController(text: i?.database ?? '');
@@ -69,26 +72,41 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    final profile = ConnectionProfile(
-      id: widget.initial?.id,
-      kind: kPgProxyKind,
-      name: _name.text.trim(),
-      host: _host.text.trim(),
-      port: int.tryParse(_port.text.trim()) ?? 5432,
-      database: _database.text.trim(),
-      username: _username.text.trim(),
-      password: _password.text,
-      sslMode: _ssl,
-      readOnly: _readOnly,
-      extra: {
-        'proxyUrl': _proxyUrl.text.trim(),
-        // Kept in `extra`, not the keychain like the password: subwindows
-        // have no secure-storage plugin and get the password from the host
-        // over RPC, which carries only the password. On web, where this
-        // plugin is mostly used, secure storage is browser storage anyway.
-        if (_sharedSecret.text.isNotEmpty) 'sharedSecret': _sharedSecret.text,
-      },
-    );
+    final profile = switch (_signIn) {
+      PgProxySignIn.databaseLogin => ConnectionProfile(
+        id: widget.initial?.id,
+        kind: kPgProxyKind,
+        name: _name.text.trim(),
+        host: _host.text.trim(),
+        port: int.tryParse(_port.text.trim()) ?? 5432,
+        database: _database.text.trim(),
+        username: _username.text.trim(),
+        password: _password.text,
+        sslMode: _ssl,
+        readOnly: _readOnly,
+        extra: {
+          PgProxyExtraKeys.proxyUrl: _proxyUrl.text.trim(),
+          // Kept in `extra`, not the keychain like the password: subwindows
+          // have no secure-storage plugin and get the password from the host
+          // over RPC, which carries only the password. On web, where this
+          // plugin is mostly used, secure storage is browser storage anyway.
+          if (_sharedSecret.text.isNotEmpty) PgProxyExtraKeys.sharedSecret: _sharedSecret.text,
+        },
+      ),
+      // The token is the password, so it lives in the keychain; the server
+      // behind the URL holds the database login.
+      PgProxySignIn.accessToken => ConnectionProfile(
+        id: widget.initial?.id,
+        kind: kPgProxyKind,
+        name: _name.text.trim(),
+        password: _password.text,
+        readOnly: _readOnly,
+        extra: {
+          PgProxyExtraKeys.proxyUrl: _proxyUrl.text.trim(),
+          PgProxyExtraKeys.signIn: PgProxySignIn.accessToken.name,
+        },
+      ),
+    };
     Navigator.of(context).pop(profile);
   }
 
@@ -132,77 +150,38 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
                   validator: _validateRequired,
                 ),
                 const SizedBox(height: 8.0),
-                TextFormField(
-                  controller: _sharedSecret,
-                  decoration: const InputDecoration(
-                    labelText: 'Shared secret (optional)',
-                    hintText: "Matches the proxy's --shared-secret",
-                  ),
-                  obscureText: true,
-                ),
-                const SizedBox(height: 16.0),
-                const Text(
-                  'Postgres',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4.0),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _host,
-                        decoration: const InputDecoration(labelText: 'Host'),
-                        validator: _validateRequired,
-                      ),
-                    ),
-                    const SizedBox(width: 8.0),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _port,
-                        decoration: const InputDecoration(labelText: 'Port'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8.0),
-                TextFormField(
-                  controller: _database,
-                  decoration: const InputDecoration(labelText: 'Database'),
-                  validator: _validateRequired,
-                ),
-                const SizedBox(height: 8.0),
-                TextFormField(
-                  controller: _username,
-                  decoration: const InputDecoration(labelText: 'Username'),
-                  validator: _validateRequired,
-                ),
-                const SizedBox(height: 8.0),
-                TextFormField(
-                  controller: _password,
-                  decoration: const InputDecoration(labelText: 'Password'),
-                  obscureText: true,
-                ),
-                const SizedBox(height: 8.0),
-                DropdownButtonFormField<SslMode>(
-                  initialValue: _ssl,
-                  decoration: const InputDecoration(labelText: 'SSL mode'),
+                DropdownButtonFormField<PgProxySignIn>(
+                  initialValue: _signIn,
+                  decoration: const InputDecoration(labelText: 'Sign in with'),
                   items: const [
                     DropdownMenuItem(
-                      value: SslMode.disable,
-                      child: Text('disable'),
+                      value: PgProxySignIn.databaseLogin,
+                      child: Text('Database user and password'),
                     ),
                     DropdownMenuItem(
-                      value: SslMode.require,
-                      child: Text('require'),
-                    ),
-                    DropdownMenuItem(
-                      value: SslMode.verifyFull,
-                      child: Text('verify-full'),
+                      value: PgProxySignIn.accessToken,
+                      child: Text('Access token'),
                     ),
                   ],
-                  onChanged: (mode) => setState(() => _ssl = mode ?? SslMode.require),
+                  onChanged: (signIn) => setState(() => _signIn = signIn!),
                 ),
+                ...switch (_signIn) {
+                  PgProxySignIn.databaseLogin => _databaseLoginFields(),
+                  PgProxySignIn.accessToken => [
+                    const SizedBox(height: 8.0),
+                    TextFormField(
+                      controller: _password,
+                      decoration: const InputDecoration(
+                        labelText: 'Access token',
+                        hintText: 'The server behind the URL holds the database login',
+                      ),
+                      obscureText: true,
+                      // Editing: blank keeps the stored token, as a blank
+                      // password does.
+                      validator: widget.initial == null ? _validateRequired : null,
+                    ),
+                  ],
+                },
                 const SizedBox(height: 8.0),
                 SwitchListTile(
                   value: _readOnly,
@@ -224,4 +203,80 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
       ],
     );
   }
+
+  /// The proxy's shared secret and the Postgres login the proxy binary uses.
+  List<Widget> _databaseLoginFields() => [
+    const SizedBox(height: 8.0),
+    TextFormField(
+      controller: _sharedSecret,
+      decoration: const InputDecoration(
+        labelText: 'Shared secret (optional)',
+        hintText: "Matches the proxy's --shared-secret",
+      ),
+      obscureText: true,
+    ),
+    const SizedBox(height: 16.0),
+    const Text(
+      'Postgres',
+      style: TextStyle(fontWeight: FontWeight.bold),
+    ),
+    const SizedBox(height: 4.0),
+    Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: TextFormField(
+            controller: _host,
+            decoration: const InputDecoration(labelText: 'Host'),
+            validator: _validateRequired,
+          ),
+        ),
+        const SizedBox(width: 8.0),
+        Expanded(
+          child: TextFormField(
+            controller: _port,
+            decoration: const InputDecoration(labelText: 'Port'),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 8.0),
+    TextFormField(
+      controller: _database,
+      decoration: const InputDecoration(labelText: 'Database'),
+      validator: _validateRequired,
+    ),
+    const SizedBox(height: 8.0),
+    TextFormField(
+      controller: _username,
+      decoration: const InputDecoration(labelText: 'Username'),
+      validator: _validateRequired,
+    ),
+    const SizedBox(height: 8.0),
+    TextFormField(
+      controller: _password,
+      decoration: const InputDecoration(labelText: 'Password'),
+      obscureText: true,
+    ),
+    const SizedBox(height: 8.0),
+    DropdownButtonFormField<SslMode>(
+      initialValue: _ssl,
+      decoration: const InputDecoration(labelText: 'SSL mode'),
+      items: const [
+        DropdownMenuItem(
+          value: SslMode.disable,
+          child: Text('disable'),
+        ),
+        DropdownMenuItem(
+          value: SslMode.require,
+          child: Text('require'),
+        ),
+        DropdownMenuItem(
+          value: SslMode.verifyFull,
+          child: Text('verify-full'),
+        ),
+      ],
+      onChanged: (mode) => setState(() => _ssl = mode ?? SslMode.require),
+    ),
+  ];
 }
