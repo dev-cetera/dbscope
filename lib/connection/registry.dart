@@ -15,6 +15,7 @@ import '../rpc/backend_client.dart';
 import '../rpc/services/bus_client.dart';
 import '../rpc/services/profile_client.dart';
 import '../shell/ui_prefs.dart';
+import 'close_prompt.dart';
 import 'profile.dart';
 
 class _ConnState {
@@ -66,6 +67,12 @@ class ConnectionRegistry extends ChangeNotifier {
 
   /// Whether [profileId]'s connection is open in this window.
   bool isConnectedFor(String profileId) => _states[profileId]?.isConnected ?? false;
+
+  /// Every profile with an open connection in this window.
+  List<String> get openConnectionIds => [
+    for (final MapEntry(key: id, value: state) in _states.entries)
+      if (state.isConnected) id,
+  ];
 
   /// Whether [profileId]'s connection is in read-only mode.
   bool isReadOnlyFor(String profileId) => _states[profileId]?.effectiveReadOnly ?? false;
@@ -313,6 +320,16 @@ class ConnectionRegistry extends ChangeNotifier {
     final existing = _states[profile.id];
     final reconnect =
         existing != null && existing.isConnected && _connectionSettingsDiffer(existing.profile, profile);
+    if (reconnect) {
+      // Reconnecting closes the open connection, so it mustn't lose edits:
+      // ask, and keep it open if the person says so. With nobody to ask,
+      // refuse.
+      if (context != null && context.mounted) {
+        if (!await mayCloseConnections(context, [profile.id])) return;
+      } else if (await wouldLoseUnsavedWork(profile.id)) {
+        throw StateError('"${profile.name}" has unsaved edits, so it was not reopened with the new settings.');
+      }
+    }
     await addProfile(profile);
     if (reconnect) {
       await disconnect(profile.id);

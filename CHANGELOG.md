@@ -4,6 +4,8 @@
 
 ## 2026-12-09
 
+- PGlite: dbscope asks before closing a dump connection with unsaved edits (Save… / Don't save / Cancel on Disconnect, Cancel, edit, remove, link re-import and quit; a quick-connect renewal refuses instead) through core's HoldsUnsavedWork (lib/db/unsaved_work.dart, lib/connection/close_prompt.dart) (2026-12-09)
+- PGlite connections (desktop): open a PGlite data folder or dumpDataDir() dump through the Postgres path; dbscope runs PGlite in Node behind pglite-socket on 127.0.0.1, installs the pinned PGlite (Postgres 17–19, chosen by the database's PG_VERSION) with npm on first use, and File ▸ Save PGlite dump as… writes edits to a new dump (packages/dbscope_pglite_plugin) (2026-12-09)
 - meta_live_pg_test: a table the policy hides (dbscope's own tables without manage) must list no columns, its primary key included; the check no longer expects that key to stay (2026-12-09)
 - Quick connect (File > Quick connect..., or DBSCOPE_QUICK_CONNECT_URL at launch through host.autoConnect, whose readers now return how to open the connection): open a connection of any kind that another tool offers at an address, renewed before its secret expires while that tool keeps serving it (2026-12-09)
 - pg-proxy connections can sign in with an access token (Sign in with: Access token), for a server that holds its own database login (2026-12-09)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:widgets/widgets.dart';
 
+import '../connection/close_prompt.dart';
 import '../connection/registry.dart';
 import '../tabs/tab_kind.dart';
 import 'app_state.dart';
@@ -81,6 +82,9 @@ class Footer extends StatelessWidget {
                       canStopStatements: (connectionId) =>
                           registry.connectionFor(connectionId)?.capabilities.cancelsRunningStatement ?? false,
                     );
+                    // A connection that can't stop a statement is closed
+                    // instead, which mustn't lose unsaved edits.
+                    if (!await mayCloseConnections(context, toClose)) return;
                     for (final connectionId in toClose) {
                       if (!context.mounted) return;
                       await registry.reconnect(connectionId, context: context);

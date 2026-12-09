@@ -111,6 +111,7 @@ class _DBScopeAppState extends State<DBScopeApp> {
       // Theme + its overlays both come from the registry — Doom's mugshot
       // only ships when the Doom plugin is registered, etc.
       child: MaterialApp(
+        navigatorKey: appNavigatorKey,
         title: widget.windowId == 0 ? 'DBScope' : 'DBScope — window ${widget.windowId}',
         debugShowCheckedModeBanner: false,
         theme: _theme,
@@ -223,6 +224,10 @@ class _Shell extends StatelessWidget {
 /// one-shot auto-fit latch and re-centred the whole diagram, and how the
 /// Linked canvas lost its per-node auto-width bookkeeping.
 final GlobalKey<State<StatefulWidget>> _mainAreaKey = GlobalKey();
+
+/// This window's navigator, for the questions asked while quitting (no widget
+/// is at hand there).
+final appNavigatorKey = GlobalKey<NavigatorState>();
 
 class _Body extends StatelessWidget {
   @override

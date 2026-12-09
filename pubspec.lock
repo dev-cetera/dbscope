@@ -165,6 +165,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  dbscope_pglite_plugin:
+    dependency: "direct main"
+    description:
+      path: "packages/dbscope_pglite_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_portal_plugin:
     dependency: "direct main"
     description:

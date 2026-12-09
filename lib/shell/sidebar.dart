@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:widgets/widgets.dart';
 
 import '../catalog/schema_catalog.dart';
+import '../connection/close_prompt.dart';
 import '../connection/connection_picker.dart';
 import '../connection/registry.dart';
 import '../db/executor.dart';
