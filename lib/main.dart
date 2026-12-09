@@ -156,8 +156,8 @@ Future<void> main(List<String> args) async {
   // persisted session.
   AppState.instance.enableTabPersistence();
   AppState.instance.restorePersistedTabs();
-  // A command-line launch (`backend/scripts/dbscope/start_dbscope.sh` in
-  // compledo) sets DBSCOPE_AUTO_* to say which database to open — that
+  // A command-line launch (a project's start script) sets DBSCOPE_AUTO_* to
+  // say which database to open — that
   // wins over whatever connection was last open in the GUI.
   final cliProfile = AutoConnectRegistry.instance.profileFromEnvironment(processEnvironment());
   if (cliProfile != null) {

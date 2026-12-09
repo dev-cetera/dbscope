@@ -5,17 +5,17 @@
 // environment (or flags) so the secret never has to be typed on a command
 // line that lands in shell history.
 //
-// Example (compledo prod — run after `gcloud auth login`):
+// Example (a Cloud SQL instance — run after `gcloud auth login`):
 //
 // cd path/to/dbscope/packages/dbscope_postgres_plugin
-// DB_PASSWORD="$(cd path/to/compledo/backend/infra/envs/prod && terraform output -raw db_password)" \
+// DB_PASSWORD="$(cd path/to/infra/envs/prod && terraform output -raw db_password)" \
 // LINK_PASSPHRASE='choose-a-passphrase' \
 // dart run tool/make_connection_link.dart \
 // --kind cloudsql \
-// --name 'compledo prod' \
-// --instance compledo-prod:australia-southeast1:compledo-db-prod \
-// --database compledo --username app --port 9480 \
-// --out ~/Desktop/compledo-prod.dbscopeconn
+// --name 'example prod' \
+// --instance example-project:us-central1:example-db \
+// --database app_db --username app --port 9480 \
+// --out ~/Desktop/example-prod.dbscopeconn
 //
 // Load it later in dbscope via File → "Import connection link…".
 

@@ -7,9 +7,9 @@ import 'cloudsql/cloudsql_config.dart';
 /// environment variables — the command-line alternative to picking a
 /// connection by hand or importing a `.dbscopeconn` link.
 ///
-/// `backend/scripts/dbscope/start_dbscope.sh` (in the compledo repo) sets these
-/// and launches `flutter run -d macos`, so `start_dbscope.sh local` / `dev` /
-/// `prod` opens dbscope already pointed at the right database. A plain
+/// A project's start script sets these and launches `flutter run -d macos`,
+/// so one command per environment (local, dev, prod) opens dbscope already
+/// pointed at the right database. A plain
 /// desktop launch (double-clicking the app, or `flutter run` with no env)
 /// sets none of these, so [autoConnectProfileFromEnv] returns null and
 /// `main.dart` falls back to restoring the last-used connection as usual.
