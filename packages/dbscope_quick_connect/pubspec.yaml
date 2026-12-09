@@ -1,0 +1,25 @@
+name: dbscope_quick_connect
+description: >-
+  Quick connect for DBScope. Fetches a connection offer (a ready connection
+  of any kind dbscope has, with its secret) from an address another tool
+  serves, connects to it, and fetches the address again before the secret
+  expires. File ▸ Quick connect…, or the DBSCOPE_QUICK_CONNECT_URL launch
+  variable.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  dbscope:
+    path: ../..
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  uuid: ^4.5.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

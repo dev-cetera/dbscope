@@ -150,11 +150,46 @@ packages:
       path: "../.."
       relative: true
     source: path
-    version: "1.0.0+1"
+    version: "0.1.0+1"
+  dbscope_hosted_plugins:
+    dependency: transitive
+    description:
+      path: "../dbscope_hosted_plugins"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_pg_core:
+    dependency: transitive
+    description:
+      path: "../dbscope_pg_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_pg_proxy_plugin:
     dependency: transitive
     description:
       path: "../dbscope_pg_proxy_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_postgres_plugin:
+    dependency: transitive
+    description:
+      path: "../dbscope_postgres_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_quick_connect:
+    dependency: transitive
+    description:
+      path: "../dbscope_quick_connect"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_row_cap:
+    dependency: transitive
+    description:
+      path: "../dbscope_row_cap"
       relative: true
     source: path
     version: "0.1.0"
@@ -165,6 +200,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  dbscope_sqlite_plugin:
+    dependency: transitive
+    description:
+      path: "../dbscope_sqlite_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_vscode_dark_plugin:
     dependency: transitive
     description:
