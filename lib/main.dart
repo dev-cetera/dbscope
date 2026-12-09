@@ -6,6 +6,7 @@ import 'package:code_field/code_field.dart';
 // import 'package:dbscope_doom_plugin/dbscope_doom_plugin.dart';
 import 'package:dbscope_hosted_plugins/dbscope_hosted_plugins.dart';
 import 'package:dbscope_portal_plugin/dbscope_portal_plugin.dart';
+import 'package:dbscope_quick_connect/dbscope_quick_connect.dart';
 import 'package:dbscope_vscode_dark_plugin/dbscope_vscode_dark_plugin.dart';
 // Warcraft theme wired out — re-enable with the pubspec dep + register line below.
 // import 'package:dbscope_warcraft_plugin/dbscope_warcraft_plugin.dart';
@@ -156,13 +157,13 @@ Future<void> main(List<String> args) async {
   // persisted session.
   AppState.instance.enableTabPersistence();
   AppState.instance.restorePersistedTabs();
-  // A command-line launch (a project's start script) sets DBSCOPE_AUTO_* to
-  // say which database to open — that
+  // A launch that names a connection in the environment (a project's start
+  // script setting DBSCOPE_AUTO_*, a tool setting a quick connect address)
   // wins over whatever connection was last open in the GUI.
-  final cliProfile = AutoConnectRegistry.instance.profileFromEnvironment(processEnvironment());
-  if (cliProfile != null) {
+  final startupConnection = AutoConnectRegistry.instance.openerFromEnvironment(processEnvironment());
+  if (startupConnection != null) {
     // Don't await, for the same reason as the branch below.
-    unawaited(ConnectionRegistry.instance.connectProfile(cliProfile));
+    unawaited(startupConnection());
   } else {
     final lastConnectionId = UiPrefs.instance.lastConnectionId;
     if (lastConnectionId != null &&
@@ -183,7 +184,7 @@ Future<void> main(List<String> args) async {
       showWelcome: shouldShowWelcome(
         seen: UiPrefs.instance.welcomeSeen,
         hasSavedProfiles: ConnectionRegistry.instance.profiles.isNotEmpty,
-        autoConnecting: cliProfile != null,
+        autoConnecting: startupConnection != null,
       ),
     ),
   );
@@ -255,6 +256,10 @@ void _registerPlugins() {
 
   // Hosted plugins: connection kinds from manifests added by URL.
   registry.register(HostedPluginsPlugin());
+
+  // Quick connect: a ready connection offered at an address by another
+  // tool (File ▸ Quick connect…, or DBSCOPE_QUICK_CONNECT_URL at launch).
+  registry.register(QuickConnectPlugin());
 }
 
 class _SubwindowQuitHook extends WidgetsBindingObserver {

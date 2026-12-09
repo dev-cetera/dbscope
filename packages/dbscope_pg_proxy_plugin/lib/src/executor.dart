@@ -21,6 +21,7 @@ import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'plugin.dart' show kPgProxyKind;
+import 'sign_in.dart';
 
 /// How long to wait for the proxy to confirm the upstream database is open
 /// before giving up on the connection.
@@ -46,21 +47,35 @@ class PgProxyExecutor implements DbExecutor {
   var _closed = false;
   var _readOnly = false;
 
+  /// Opens [profile]'s proxy connection, signing in the way
+  /// [PgProxyExtraKeys.signIn] says.
   static Future<PgProxyExecutor> open(ConnectionProfile profile) async {
     final extra = profile.extra;
-    final proxyUrl = (extra['proxyUrl'] as String?) ?? '';
+    final proxyUrl = (extra[PgProxyExtraKeys.proxyUrl] as String?) ?? '';
     if (proxyUrl.isEmpty) {
       throw StateError('PgProxy profile has no proxyUrl set.');
     }
-    return connect(Uri.parse(proxyUrl), {
-      'host': profile.host,
-      'port': profile.port,
-      'database': profile.database,
-      'username': profile.username,
-      'password': profile.password,
-      'sslMode': _sslName(profile.sslMode),
-      if ((extra['sharedSecret'] as String?)?.isNotEmpty ?? false) 'secret': extra['sharedSecret'],
-    });
+    final url = Uri.parse(proxyUrl);
+    switch (pgProxySignInOf(profile)) {
+      case PgProxySignIn.databaseLogin:
+        final sharedSecret = extra[PgProxyExtraKeys.sharedSecret] as String?;
+        return connect(url, {
+          'host': profile.host,
+          'port': profile.port,
+          'database': profile.database,
+          'username': profile.username,
+          'password': profile.password,
+          'sslMode': _sslName(profile.sslMode),
+          if (sharedSecret != null && sharedSecret.isNotEmpty) 'secret': sharedSecret,
+        });
+      case PgProxySignIn.accessToken:
+        if (profile.password.isEmpty) {
+          throw StateError(
+            'PgProxy profile "${profile.name}" signs in with an access token but has none.',
+          );
+        }
+        return connect(url, {'token': profile.password});
+    }
   }
 
   /// Opens a WebSocket to [url] and sends one `open` frame carrying

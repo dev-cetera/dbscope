@@ -7,6 +7,9 @@
 //   the result.
 // * Cancelling a token sends `cancel` for that statement's id, and the caller
 //   gets an empty result. A token already cancelled sends nothing at all.
+// * A profile that signs in with an access token opens with only
+//   `{type: open, token}`; one with an unknown sign-in is refused before
+//   anything is sent.
 // Uses a throwaway WebSocket server on localhost, no database.
 
 import 'dart:async';
@@ -32,6 +35,42 @@ ConnectionProfile _profile(HttpServer server) => ConnectionProfile(
 );
 
 void main() {
+  group('sign-in', () {
+    test('an access-token profile opens with only the token', () async {
+      final opened = Completer<Map<String, Object?>>();
+      final server = await _serve((socket) {
+        socket.listen((raw) {
+          opened.complete(jsonDecode(raw as String) as Map<String, Object?>);
+          socket.add(jsonEncode({'type': 'ready'}));
+        });
+      });
+      addTearDown(() => server.close(force: true));
+      final executor = await PgProxyExecutor.open(
+        ConnectionProfile(
+          name: 'hosted',
+          kind: 'pg_proxy',
+          password: 'token-1',
+          extra: {'proxyUrl': 'ws://127.0.0.1:${server.port}', 'signIn': 'accessToken'},
+        ),
+      );
+      addTearDown(() => executor.close(force: true));
+      expect(await opened.future, {'type': 'open', 'token': 'token-1'});
+    });
+
+    test('an unknown sign-in is refused', () async {
+      await expectLater(
+        PgProxyExecutor.open(
+          ConnectionProfile(
+            name: 'proxy',
+            kind: 'pg_proxy',
+            extra: {'proxyUrl': 'ws://127.0.0.1:1', 'signIn': 'magic'},
+          ),
+        ),
+        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('magic'))),
+      );
+    });
+  });
+
   test('open fails promptly when the socket closes before ready', () async {
     final server = await _serve((socket) => socket.close());
     addTearDown(() => server.close(force: true));
@@ -99,7 +138,13 @@ void main() {
       final executor = await open((socket, message) {
         sent = message;
         socket.add(
-          jsonEncode({'type': 'result', 'id': message['id'], 'columns': <Object>[], 'rows': <Object>[], 'truncated': true}),
+          jsonEncode({
+            'type': 'result',
+            'id': message['id'],
+            'columns': <Object>[],
+            'rows': <Object>[],
+            'truncated': true,
+          }),
         );
       });
       final result = await executor.execute(
@@ -118,7 +163,13 @@ void main() {
         messages.add(message);
         if (message['type'] == 'cancel') {
           socket.add(
-            jsonEncode({'type': 'result', 'id': message['id'], 'columns': <Object>[], 'rows': <Object>[], 'cancelled': true}),
+            jsonEncode({
+              'type': 'result',
+              'id': message['id'],
+              'columns': <Object>[],
+              'rows': <Object>[],
+              'cancelled': true,
+            }),
           );
           cancelSeen.complete();
         }

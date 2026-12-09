@@ -28,6 +28,8 @@ dependencies:
     path: packages/dbscope_portal_plugin
   dbscope_postgres_plugin:
     path: packages/dbscope_postgres_plugin
+  dbscope_quick_connect:
+    path: packages/dbscope_quick_connect
   dbscope_row_cap:
     path: packages/dbscope_row_cap
   dbscope_sqflite_plugin:

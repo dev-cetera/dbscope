@@ -64,6 +64,9 @@ class ConnectionRegistry extends ChangeNotifier {
 
   DbExecutor? connectionFor(String profileId) => _states[profileId]?.executor;
 
+  /// Whether [profileId]'s connection is open in this window.
+  bool isConnectedFor(String profileId) => _states[profileId]?.isConnected ?? false;
+
   /// Whether [profileId]'s connection is in read-only mode.
   bool isReadOnlyFor(String profileId) => _states[profileId]?.effectiveReadOnly ?? false;
 

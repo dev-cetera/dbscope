@@ -1,14 +1,25 @@
-// A command-line launch can name the database to open on startup through
-// environment variables (`DBSCOPE_AUTO_*`, read by the Postgres plugin). A
-// plugin that understands such variables registers a reader here; main.dart
-// connects to the profile it returns instead of restoring the last-used
-// connection.
+// A launch can name the connection to open on startup through environment
+// variables: a project's start script sets `DBSCOPE_AUTO_*` (read by the
+// Postgres plugin), a tool sets a quick connect address (read by the quick
+// connect plugin). A plugin that understands such variables registers a
+// reader here; main.dart opens what it returns instead of restoring the
+// last-used connection.
 
 import 'profile.dart';
+import 'registry.dart';
 
-/// The profile [environment] asks to open on startup, or null when it names
-/// none this reader understands.
-typedef AutoConnectReader = ConnectionProfile? Function(Map<String, String> environment);
+/// Opens the connection a launch asked for. Not awaited by startup: it must
+/// not hold up the first frame, and it reports its own failures.
+typedef AutoConnectOpen = Future<void> Function();
+
+/// How to open the connection [environment] asks for, or null when it
+/// names none this reader understands.
+typedef AutoConnectReader = AutoConnectOpen? Function(Map<String, String> environment);
+
+/// The [AutoConnectOpen] for a reader that builds [profile] straight from
+/// the environment: save it and make it the active connection.
+AutoConnectOpen connectProfileAtStartup(ConnectionProfile profile) =>
+    () => ConnectionRegistry.instance.connectProfile(profile);
 
 /// Process-wide registry, filled by plugins through `host.autoConnect`.
 class AutoConnectRegistry {
@@ -23,12 +34,13 @@ class AutoConnectRegistry {
     _byPluginId[pluginId] = reader;
   }
 
-  /// The profile [environment] asks to open, or null when no reader finds
-  /// one. Two readers answering is a conflict between plugins, so it throws.
-  ConnectionProfile? profileFromEnvironment(Map<String, String> environment) {
+  /// How to open the connection [environment] asks for, or null when no
+  /// reader finds one. Two readers answering is a conflict between plugins
+  /// (or a launcher that set both), so it throws.
+  AutoConnectOpen? openerFromEnvironment(Map<String, String> environment) {
     final answers = [
       for (final entry in _byPluginId.entries)
-        if (entry.value(environment) case final profile?) (pluginId: entry.key, profile: profile),
+        if (entry.value(environment) case final open?) (pluginId: entry.key, open: open),
     ];
     if (answers.length > 1) {
       throw StateError(
@@ -36,6 +48,6 @@ class AutoConnectRegistry {
         '${answers.map((answer) => answer.pluginId).join(', ')}',
       );
     }
-    return answers.firstOrNull?.profile;
+    return answers.firstOrNull?.open;
   }
 }

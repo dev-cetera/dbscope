@@ -1,3 +1,4 @@
+import 'package:dbscope/connection/auto_connect.dart';
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/db/plugin.dart';
 import 'package:dbscope/plugins/dbscope_plugin.dart';
@@ -27,7 +28,10 @@ class PostgresPlugin extends DbscopePlugin {
     host.connections.register(const PostgresKindPlugin());
     host.jobs.register(CopyTableJob());
     host.driverValueTexts.register(id, pgGeometryText);
-    host.autoConnect.register(id, autoConnectProfileFromEnv);
+    host.autoConnect.register(id, (environment) {
+      final profile = autoConnectProfileFromEnv(environment);
+      return profile == null ? null : connectProfileAtStartup(profile);
+    });
   }
 }
 

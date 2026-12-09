@@ -8,4 +8,5 @@
 // DbscopePluginRegistry.instance.register(PgProxyPlugin());
 
 export 'src/executor.dart' show PgProxyException, PgProxyExecutor;
-export 'src/plugin.dart' show PgProxyKindPlugin, PgProxyPlugin;
+export 'src/plugin.dart' show PgProxyKindPlugin, PgProxyPlugin, kPgProxyKind;
+export 'src/sign_in.dart' show PgProxyExtraKeys, PgProxySignIn, pgProxySignInOf;

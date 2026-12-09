@@ -55,6 +55,9 @@ jobs:
       - name: Test the shared Postgres package
         working-directory: packages/dbscope_pg_core
         run: dart test
+      - name: Test the quick connect package
+        working-directory: packages/dbscope_quick_connect
+        run: flutter test
 
   # The shipped target. Catches a broken macOS build (native plugins, pods,
   # entitlements) on the PR instead of at release time.

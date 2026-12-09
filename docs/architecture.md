@@ -90,7 +90,7 @@ DbscopePluginRegistry.instance.register(MyPlugin());
 | `PostgresPlugin`, `CloudSqlPlugin` | `packages/dbscope_postgres_plugin/` | The direct Postgres and Cloud SQL connection kinds, the copy-table job, the geometric-value input text and the `DBSCOPE_AUTO_*` auto-connect. |
 | `SqlitePlugin` | `packages/dbscope_sqlite_plugin/` | The local SQLite connection kind, its File-menu "Open .db file…" item and the `.db` result export. |
 
-Every database engine is a plugin package: the core holds no engine code and has no `postgres` or `sqlite3` dependency. What an engine adds beyond a connection kind goes through the host registries: `host.jobs` (`JobHandlerRegistry`, `lib/server/jobs/job.dart`), `host.driverValueTexts` (`lib/db/driver_value_text.dart`: how a driver value shows in an edit box), `host.resultExports` (`lib/grid/result_export.dart`: extra result-export buttons), `host.autoConnect` (`lib/connection/auto_connect.dart`: a profile from the process environment) and `LocalFileConnectionKind` (`lib/db/plugin.dart`: a kind that opens a local file from the File menu). SQL that differs per engine family stays in the core, keyed by `DbExecutor.dialect` (`SqlDialect`, `lib/db/sql_dialect.dart`), because several plugins share each family. Postgres-wire code shared with the web proxy lives in `packages/dbscope_pg_core/`; `RowCap` lives in `packages/dbscope_row_cap/` so the core can name it without depending on the driver.
+Every database engine is a plugin package: the core holds no engine code and has no `postgres` or `sqlite3` dependency. What an engine adds beyond a connection kind goes through the host registries: `host.jobs` (`JobHandlerRegistry`, `lib/server/jobs/job.dart`), `host.driverValueTexts` (`lib/db/driver_value_text.dart`: how a driver value shows in an edit box), `host.resultExports` (`lib/grid/result_export.dart`: extra result-export buttons), `host.autoConnect` (`lib/connection/auto_connect.dart`: how to open the connection the process environment names, read once at launch; the Postgres plugin reads `DBSCOPE_AUTO_*`, quick connect reads `DBSCOPE_QUICK_CONNECT_URL`, and two readers answering at once is a `StateError`) and `LocalFileConnectionKind` (`lib/db/plugin.dart`: a kind that opens a local file from the File menu). SQL that differs per engine family stays in the core, keyed by `DbExecutor.dialect` (`SqlDialect`, `lib/db/sql_dialect.dart`), because several plugins share each family. Postgres-wire code shared with the web proxy lives in `packages/dbscope_pg_core/`; `RowCap` lives in `packages/dbscope_row_cap/` so the core can name it without depending on the driver.
 
 ### Platform split
 
@@ -199,6 +199,45 @@ The session (`HostedSession`: token, expiry, refresh token) is stored as the pro
 **Adding, storing, removing.** File ▸ Add plugin from URL… takes an `https` URL, fetches it (no redirects, 256 KB cap, 15 s timeout), validates it, and shows the publisher, the kinds it adds and the other hosts before **Add plugin**. Installed manifests are saved in SharedPreferences (`hostedPlugins.installed`, beside dbscope's other settings) with the URL they came from, so their kinds register at startup without the network. Each is then re-fetched: a failure or a changed `id` keeps the saved copy and shows a banner naming the plugin. File ▸ Hosted plugins… lists them with their problems and a Remove button; removing unregisters the kinds, and saved connections of those kinds stay but can't connect until the plugin is added again.
 
 **Limits.** Subwindows have no SharedPreferences, so hosted kinds connect from the main window only.
+
+## Quick connect (`packages/dbscope_quick_connect/`)
+
+Quick connect lets any tool hand dbscope a ready connection: one step, no form, no passphrase. The tool serves a **connection offer** (JSON) at an address; dbscope fetches it, saves it as an ordinary connection (secret in the keychain) and opens it. An offer describes a connection of **any kind dbscope has** (direct Postgres, Cloud SQL, pg-proxy, SQLite, a hosted plugin's kind), as the same fields a saved profile holds. The package is a normal `DbscopePlugin` (`QuickConnectPlugin`): it reaches kinds only through `ConnectionKindRegistry`, reads its launch address through `host.autoConnect`, and the core gained one generic hook for it, `ConnectionRegistry.isConnectedFor`.
+
+**Two ways in.**
+
+- *File ▸ Quick connect…*: one field, the address, and **Connect**. An address typed without a scheme is read as `http://`, so `127.0.0.1:53211/…` works as a tool prints it.
+- **At launch**: a tool starts dbscope with `DBSCOPE_QUICK_CONNECT_URL=<address>` in its environment. Quick connect reads it through `host.autoConnect`, so it opens in place of the last-used connection; a launch that also sets `DBSCOPE_AUTO_*` is a conflict, and startup stops with a `StateError` naming both plugins. A launch failure shows in a banner, since nobody is waiting on a dialog.
+
+**Offer, format 1.** Unknown fields are refused at every level, so a typo fails loudly.
+
+```json
+{
+  "dbscopeQuickConnectFormat": 1,
+  "connection": {
+    "kind": "pg_proxy",
+    "name": "Example (read-only)",
+    "readOnly": true,
+    "extra": { "proxyUrl": "wss://api.example.com/v1/query", "signIn": "accessToken" }
+  },
+  "secret": "<the password or access token>",
+  "expiresAt": "2026-12-09T13:00:00Z"
+}
+```
+
+- `connection` holds a saved profile's own fields (`ConnectionProfile.toJson`): `kind`, `name` and `readOnly` are required; `host`, `port`, `database`, `username`, `sslMode` and `extra` (the kind's own settings) are optional and default as a profile's do. The id and the user's own settings (tenant filter, table overrides, metadata) are not offered. `kind` must be a kind this dbscope has registered, or the offer is refused naming it.
+- `secret` (optional) becomes the profile's password, so it lives in the keychain like every other. `readOnly` is the producer's to set; the user can still switch it, and the database's own privileges decide either way.
+- `expiresAt` (optional, UTC) is when the secret stops working. An expired offer is refused.
+- The saved profile's id is derived from where the connection goes (kind, host, port, database, user, `extra`), not its name, secret or read-only flag, so the same connection offered again updates one saved entry.
+- **A refusal** is any answer but 200; send `{"error": "<one plain sentence>"}` and dbscope shows that sentence (a missing permission, say). Otherwise it shows the HTTP status.
+
+**Renewal.** While a connection from an offer with `expiresAt` is open, dbscope fetches **the same address** again a minute before the expiry (half the secret's lifetime when that is shorter), saves the new secret and reopens the connection with it, without changing the active connection. A connection the user closed is not renewed. A fetch that fails, or an offer that now describes a different connection, shows a banner; the connection keeps working until its secret runs out. dbscope remembers the address only in memory, for this run: a renewal works only while the tool that served it keeps serving it, so a tool controls a session's length by how long it serves.
+
+**Where an offer may come from, and secrets.** The address must be `https`, or plain `http` on this computer (`127.0.0.1`, `::1`, `localhost`), where nothing crosses a network. The fetch follows no redirects, caps the answer at 64 KB and waits up to 3 minutes (a tool may ask its user to confirm first). An address's path is meant to carry a secret, so dbscope never shows or logs the whole address, only its host and port.
+
+**Producing an offer (another tool).** Serve the offer JSON with `GET` at an address only the intended dbscope learns: for a tool on the same machine, a server bound to `127.0.0.1` on a random port, with a long random secret in the path. Hand the address over in `DBSCOPE_QUICK_CONNECT_URL` when you launch dbscope (an environment variable, never an argument: other programs can read a process's arguments), or print it for the user to paste. Answer each fetch with a fresh secret if yours expire, and stop serving when your tool exits. Refuse a fetch with `{"error": …}` rather than a bare status, so the user reads why. A server that holds its own database login can offer a pg-proxy connection with `signIn: accessToken` and its access token as the secret.
+
+**pg-proxy with an access token.** A `pg_proxy` profile's `extra.signIn` says how it opens: absent or `databaseLogin` sends the database login (`{type: open, host, …}`) for the proxy binary; `accessToken` sends `{type: open, token}` with the profile's password as the token, for a server that holds its own database login (wire in `packages/dbscope_pg_proxy/README.md`). The connection dialog's "Sign in with" sets it.
 
 ## Portable connection links (`.dbscopeconn`)
 

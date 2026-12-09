@@ -37,6 +37,7 @@ After that, dbscope keeps itself up to date: when a new release is out, an **Ins
 - **Local SQLite** files (*File ▸ Open .db file…*).
 - **SQLite inside an app on a USB-connected Android or iOS device**, pulled, edited and pushed back via `adb` / `devicectl`. Force-stop the app first: the file is a snapshot.
 - **Hosted plugins** (*File ▸ Add plugin from URL…*): a service can describe its own connection kind in a small JSON manifest. You sign in in your browser and dbscope queries through the service, with the rights your login has. dbscope shows who publishes a plugin and asks before adding it. Format: `docs/architecture.md`, "Hosted plugins".
+- **Quick connect** (*File ▸ Quick connect…*): paste an address another tool gives you, and dbscope fetches the connection it offers and opens it, renewing its access while that tool keeps running. A tool can also launch dbscope already connected. Format: `docs/architecture.md`, "Quick connect".
 
 Connections can be shared as encrypted `.dbscopeconn` links (*File ▸ Import / Export connection link…*). API keys and passphrases are read from your shell profile (`~/.zshenv` by default, *File ▸ Environment…*), since apps launched from the Finder don't see your shell's exports.
 
