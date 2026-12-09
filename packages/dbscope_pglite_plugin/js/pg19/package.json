@@ -1,0 +1,13 @@
+{
+  "name": "dbscope-pglite-pg19",
+  "private": true,
+  "description": "PGlite for Postgres 19 databases, run by dbscope's pglite_server.mjs. dbscope installs it into its support folder on first use.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.0",
+    "@electric-sql/pglite-socket": "0.3.0"
+  }
+}

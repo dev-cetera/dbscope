@@ -24,6 +24,8 @@ dependencies:
     path: packages/dbscope_hosted_plugins
   dbscope_pg_proxy_plugin:
     path: packages/dbscope_pg_proxy_plugin
+  dbscope_pglite_plugin:
+    path: packages/dbscope_pglite_plugin
   dbscope_portal_plugin:
     path: packages/dbscope_portal_plugin
   dbscope_postgres_plugin:

@@ -1,0 +1,36 @@
+name: dbscope_pglite_plugin
+description: >-
+  ConnectionKindPlugin for DBScope that opens a PGlite database (a data
+  directory or a dumpDataDir() file). It runs PGlite in Node behind
+  @electric-sql/pglite-socket on a local port and connects to it as Postgres.
+  Desktop only: the web build can't start Node.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  crypto: ^3.0.7
+  dbscope:
+    path: ../..
+  file_selector: ^1.1.0
+  flutter:
+    sdk: flutter
+  path_provider: ^2.1.5
+  widgets:
+    path: ../widgets
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  # The Node side, copied into dbscope's support folder and installed with
+  # npm on first use (lib/src/pglite_runtime.dart).
+  assets:
+    - js/
+    - js/pg17/
+    - js/pg18/
+    - js/pg19/

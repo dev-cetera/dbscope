@@ -37,6 +37,9 @@ jobs:
       - name: Resolve the shared Postgres package
         working-directory: packages/dbscope_pg_core
         run: dart pub get
+      - name: Resolve the PGlite plugin package
+        working-directory: packages/dbscope_pglite_plugin
+        run: flutter pub get
       - run: flutter analyze
       - run: flutter test
       # Packages with their own tests (the root run covers test/ only).
@@ -58,6 +61,11 @@ jobs:
       - name: Test the quick connect package
         working-directory: packages/dbscope_quick_connect
         run: flutter test
+      # Its live test runs PGlite in the runner's Node and npm-installs the
+      # pinned releases; it skips itself when Node is missing.
+      - name: Test the PGlite plugin package
+        working-directory: packages/dbscope_pglite_plugin
+        run: flutter test --timeout 10m
 
   # The shipped target. Catches a broken macOS build (native plugins, pods,
   # entitlements) on the PR instead of at release time.

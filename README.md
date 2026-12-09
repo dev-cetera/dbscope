@@ -36,6 +36,7 @@ After that, dbscope keeps itself up to date: when a new release is out, an **Ins
 - **Postgres over HTTP** via the bundled `dbscope_pg_proxy` — the only backend in the web build.
 - **Local SQLite** files (*File ▸ Open .db file…*).
 - **SQLite inside an app on a USB-connected Android or iOS device**, pulled, edited and pushed back via `adb` / `devicectl`. Force-stop the app first: the file is a snapshot.
+- **PGlite** databases (Postgres 17–19): a data folder, or a `dumpDataDir()` dump file. dbscope runs PGlite in Node.js (20 or newer, which you install) and installs the pinned PGlite packages with npm the first time. Edits to a folder are saved there; edits to a dump stay in memory until *File ▸ Save PGlite dump as…*. Desktop only.
 - **Hosted plugins** (*File ▸ Add plugin from URL…*): a service can describe its own connection kind in a small JSON manifest. You sign in in your browser and dbscope queries through the service, with the rights your login has. dbscope shows who publishes a plugin and asks before adding it. Format: `docs/architecture.md`, "Hosted plugins".
 - **Quick connect** (*File ▸ Quick connect…*): paste an address another tool gives you, and dbscope fetches the connection it offers and opens it, renewing its access while that tool keeps running. A tool can also launch dbscope already connected. Format: `docs/architecture.md`, "Quick connect".
 
@@ -60,7 +61,7 @@ fvm flutter test             # run tests
 fvm flutter build macos      # or web
 ```
 
-The macOS build runs without the App Sandbox (it shells out to `adb`, `xcrun` and `cloud-sql-proxy`), so it can't ship to the Mac App Store as is.
+The macOS build runs without the App Sandbox (it shells out to `adb`, `xcrun`, `cloud-sql-proxy` and `node`), so it can't ship to the Mac App Store as is.
 
 ## Releasing
 

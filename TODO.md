@@ -42,6 +42,22 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
+### **[P2]** Ask before closing a PGlite dump connection that has unsaved edits
+
+- **Where.** `packages/dbscope_pglite_plugin/lib/src/executor.dart` (`PgliteExecutor.close`), `packages/dbscope_pglite_plugin/lib/src/save_dump_action.dart`.
+- **Why.** Edits to a dump live in the PGlite server's memory until File ▸ Save PGlite dump as…. Disconnecting or quitting stops the server and drops them without a word; the dialog's help line is the only warning. Tracking whether anything was written since the last save would let dbscope offer "Save as…" first.
+- **Effort.** `<4h`.
+- **Blocker.** none.
+- **Noticed.** 2026-12-09, while building the PGlite plugin.
+
+### **[P3]** Load PGlite's non-contrib extensions (pgvector and the like) when a database uses them
+
+- **Where.** `packages/dbscope_pglite_plugin/js/pglite_server.mjs` (`contribExtensions`).
+- **Why.** The server loads every contrib extension PGlite ships, so citext or pgcrypto databases open. Extensions shipped as separate packages (`@electric-sql/pglite-pgvector`, `pglite-age`, …) aren't loaded, so a table using their types can't be read.
+- **Effort.** `<4h`.
+- **Blocker.** none.
+- **Noticed.** 2026-12-09, while building the PGlite plugin.
+
 ### **[P2]** Let hosted-plugin connection kinds connect from subwindows
 
 - **Where.** `packages/dbscope_hosted_plugins/lib/src/hosted_plugin_loader.dart` (`start`), `lib/main.dart` (subwindow startup).
