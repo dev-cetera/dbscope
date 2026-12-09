@@ -51,6 +51,27 @@ void checkOfferAddress(Uri address) {
   }
 }
 
+/// Reads the quick connect address a web link carries in its fragment
+/// (`https://<dbscope>/#http://127.0.0.1:<port>/<secret>`). Stricter than
+/// [parseOfferAddress]: anyone can send a link, so a link may only point at
+/// a tool on this computer (`http://127.0.0.1` or `http://localhost`, the
+/// scheme written out), never at a server that would hand dbscope a
+/// connection of its choosing.
+Uri parseLaunchLinkAddress(String fragment) {
+  final address = Uri.tryParse(fragment.trim());
+  final host = address?.host.toLowerCase();
+  if (address == null ||
+      address.scheme != 'http' ||
+      address.userInfo.isNotEmpty ||
+      (host != '127.0.0.1' && host != 'localhost')) {
+    throw const QuickConnectException(
+      'The link can only connect through an address on this computer '
+      '(http://127.0.0.1 or http://localhost). Nothing was opened.',
+    );
+  }
+  return address;
+}
+
 /// Whether [host] is this computer.
 bool isLoopbackHost(String host) {
   final h = host.toLowerCase();

@@ -215,10 +215,11 @@ The session (`HostedSession`: token, expiry, refresh token) is stored as the pro
 
 Quick connect lets any tool hand dbscope a ready connection: one step, no form, no passphrase. The tool serves a **connection offer** (JSON) at an address; dbscope fetches it, saves it as an ordinary connection (secret in the keychain) and opens it. An offer describes a connection of **any kind dbscope has** (direct Postgres, Cloud SQL, pg-proxy, SQLite, a hosted plugin's kind), as the same fields a saved profile holds. The package is a normal `DbscopePlugin` (`QuickConnectPlugin`): it reaches kinds only through `ConnectionKindRegistry`, reads its launch address through `host.autoConnect`, and the core gained one generic hook for it, `ConnectionRegistry.isConnectedFor`.
 
-**Two ways in.**
+**Three ways in.**
 
 - *File ▸ Quick connect…*: one field, the address, and **Connect**. An address typed without a scheme is read as `http://`, so `127.0.0.1:53211/…` works as a tool prints it.
 - **At launch**: a tool starts dbscope with `DBSCOPE_QUICK_CONNECT_URL=<address>` in its environment. Quick connect reads it through `host.autoConnect`, so it opens in place of the last-used connection; a launch that also sets `DBSCOPE_AUTO_*` is a conflict, and startup stops with a `StateError` naming both plugins. A launch failure shows in a banner, since nobody is waiting on a dialog.
+- **A web link** (the web build): `https://dbscope-prod.web.app/#http://127.0.0.1:<port>/<secret>`. The fragment is never sent to a server. `web/index.html` takes it out of the address bar and the history entry before Flutter starts (so it never reaches a bookmark, a reload or Flutter's hash routing) and leaves it in `window.dbscopeLaunchFragment`; `main.dart` reads it once (`takeLaunchLinkFragment`) into the `AppLaunch` every `host.autoConnect` reader gets. Quick connect accepts only `http://127.0.0.1` or `http://localhost` there (`parseLaunchLinkAddress`): anyone can send a link, so a link must never point dbscope at a server of the sender's choosing. Anything else is refused in the banner and nothing is fetched. The tool serving the offer must answer CORS for the page's origin (only that origin), and the browser must let an https page reach `http://127.0.0.1`: Chrome asks the person once for local network access.
 
 **Offer, format 1.** Unknown fields are refused at every level, so a typo fails loudly.
 

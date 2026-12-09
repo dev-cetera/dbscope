@@ -15,6 +15,9 @@ String? envValue(String key) => ShellEnv.instance.value(key);
 /// `DBSCOPE_AUTO_*` from a launcher script), not from the user's profile.
 Map<String, String> processEnvironment() => Platform.environment;
 
+/// A desktop launch has no page link.
+String? takeLaunchLinkFragment() => null;
+
 /// Reads a UTF-8 text file. Throws when the file is missing or unreadable.
 Future<String> readTextFile(String path) => File(path).readAsString();
 

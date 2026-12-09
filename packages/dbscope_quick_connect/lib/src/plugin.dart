@@ -1,3 +1,4 @@
+import 'package:dbscope/connection/auto_connect.dart';
 import 'package:dbscope/plugins/dbscope_plugin.dart';
 import 'package:dbscope/shell/menu_spec.dart';
 import 'package:http/http.dart' as http;
@@ -13,8 +14,23 @@ import 'ui/quick_connect_dialog.dart';
 /// program can read a process's arguments.
 const kQuickConnectUrlVariable = 'DBSCOPE_QUICK_CONNECT_URL';
 
+/// How [launch] asks quick connect to open a connection: the desktop's
+/// [kQuickConnectUrlVariable], or the web link's fragment. Null when it
+/// asks for none.
+AutoConnectOpen? quickConnectLaunchOpener(QuickConnect quickConnect, AppLaunch launch) {
+  final address = launch.environment[kQuickConnectUrlVariable];
+  if (address != null && address.trim().isNotEmpty) {
+    return () => quickConnect.connectAtLaunch(address);
+  }
+  final fragment = launch.linkFragment;
+  if (fragment != null && fragment.trim().isNotEmpty) {
+    return () => quickConnect.connectFromLink(fragment);
+  }
+  return null;
+}
+
 /// Quick connect: File ▸ Quick connect…, the launch variable
-/// [kQuickConnectUrlVariable], and the banner that shows a failure nobody
+/// [kQuickConnectUrlVariable] or a web link's fragment, and the banner that shows a failure nobody
 /// was waiting on.
 class QuickConnectPlugin extends DbscopePlugin {
   @override
@@ -39,10 +55,6 @@ class QuickConnectPlugin extends DbscopePlugin {
       ),
     );
     host.overlays.register((_) => QuickConnectProblemBanner(quickConnect: quickConnect));
-    host.autoConnect.register(id, (environment) {
-      final address = environment[kQuickConnectUrlVariable];
-      if (address == null || address.trim().isEmpty) return null;
-      return () => quickConnect.connectAtLaunch(address);
-    });
+    host.autoConnect.register(id, (launch) => quickConnectLaunchOpener(quickConnect, launch));
   }
 }

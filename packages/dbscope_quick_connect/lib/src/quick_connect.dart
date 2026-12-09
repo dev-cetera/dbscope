@@ -71,11 +71,20 @@ class QuickConnect {
     _scheduleRenewal(address, offer, fetchedAt);
   }
 
-  /// [connect] for the address a launcher handed dbscope. Nobody waits on
-  /// it, so a failure goes to [problem].
-  Future<void> connectAtLaunch(String addressText) async {
+  /// [connect] for the address a launcher handed dbscope in its
+  /// environment. Nobody waits on it, so a failure goes to [problem].
+  Future<void> connectAtLaunch(String addressText) =>
+      _connectUnwatched(() => parseOfferAddress(addressText));
+
+  /// [connect] for the address in the fragment of the link that opened the
+  /// web build ([parseLaunchLinkAddress]: this computer only). Nobody
+  /// waits on it, so a failure goes to [problem].
+  Future<void> connectFromLink(String fragment) =>
+      _connectUnwatched(() => parseLaunchLinkAddress(fragment));
+
+  Future<void> _connectUnwatched(Uri Function() address) async {
     try {
-      await connect(parseOfferAddress(addressText));
+      await connect(address());
     } on QuickConnectException catch (e) {
       problem.value = 'Quick connect: ${e.message}';
     }

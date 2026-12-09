@@ -46,6 +46,21 @@
   </style>
 </head>
 <body>
+  <!-- A launch link: <page>#<quick connect address>. The fragment is taken
+       out of the address bar and this history entry before Flutter starts,
+       so the secret in it never reaches a bookmark, a reload or Flutter's
+       own routing; the app reads it once from window.dbscopeLaunchFragment
+       (lib/util/portable_io_web.dart). A fragment is never sent to a
+       server. "#/" is Flutter's own empty route, not a launch. -->
+  <script>
+    (function () {
+      var hash = location.hash;
+      if (hash.length > 1 && hash !== '#/') {
+        window.dbscopeLaunchFragment = hash.substring(1);
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+    })();
+  </script>
   <!-- Shown until Flutter paints its first frame. If startup throws first,
        it turns into an error with a Reload button instead of a blank page. -->
   <div id="boot">
