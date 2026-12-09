@@ -152,7 +152,7 @@ packages:
     source: path
     version: "0.1.0"
   dbscope_pg_core:
-    dependency: "direct main"
+    dependency: transitive
     description:
       path: "packages/dbscope_pg_core"
       relative: true
@@ -172,6 +172,20 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  dbscope_postgres_plugin:
+    dependency: "direct main"
+    description:
+      path: "packages/dbscope_postgres_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_row_cap:
+    dependency: "direct main"
+    description:
+      path: "packages/dbscope_row_cap"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_sqflite_plugin:
     dependency: "direct main"
     description:
@@ -179,6 +193,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  dbscope_sqlite_plugin:
+    dependency: "direct main"
+    description:
+      path: "packages/dbscope_sqlite_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_vscode_dark_plugin:
     dependency: "direct main"
     description:
@@ -689,7 +710,7 @@ packages:
     source: hosted
     version: "1.5.2"
   postgres:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: postgres
       sha256: fe4a19a69fad564efa8ced72d58b14e86d12a548f5f0a511b377089bf3b592ed
@@ -797,7 +818,7 @@ packages:
     source: hosted
     version: "1.10.2"
   sqlite3:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: sqlite3
       sha256: "3145bd74dcdb4fd6f5c6dda4d4e4490a8087d7f286a14dee5d37087290f0f8a2"
@@ -805,7 +826,7 @@ packages:
     source: hosted
     version: "2.9.4"
   sqlite3_flutter_libs:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: sqlite3_flutter_libs
       sha256: eeb9e3a45207649076b808f8a5a74d68770d0b7f26ccef6d5f43106eee5375ad

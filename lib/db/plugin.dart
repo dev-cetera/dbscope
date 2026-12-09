@@ -9,11 +9,11 @@
 // - a connection-dialog builder used when the user adds a profile of
 // this kind
 //
-// The host wires the postgres kind itself. External kinds live in
-// sibling Dart packages and call `ConnectionKindRegistry.instance.register`
-// from their own `register()` entry point. The core never imports a plugin
-// by name — removing a plugin means deleting its package + its single
-// `register()` call from main.dart.
+// Every kind, Postgres and SQLite included, lives in a sibling Dart package
+// and registers through `host.connections` from its plugin's `register()`.
+// The core never imports a plugin by name — removing a plugin means deleting
+// its package + its single `register()` line (main.dart or
+// lib/plugins/platform_plugins_io.dart).
 
 import 'package:flutter/widgets.dart';
 
@@ -46,8 +46,21 @@ abstract class ConnectionKindPlugin {
   });
 }
 
-/// Process-wide registry. The host registers the built-in postgres kind
-/// during main(); external packages register their kinds from main() too.
+/// A connection kind whose database is one local file. The File menu shows
+/// [openFileMenuLabel] for it; choosing it asks the user for a file and
+/// connects to it.
+abstract interface class LocalFileConnectionKind implements ConnectionKindPlugin {
+  /// The File-menu item, e.g. `Open .db file…`.
+  String get openFileMenuLabel;
+
+  SingleActivator? get openFileShortcut;
+
+  /// Asks the user for a file. Returns the profile that opens it, or null
+  /// when they cancelled.
+  Future<ConnectionProfile?> pickFileProfile(BuildContext context);
+}
+
+/// Process-wide registry, filled by connection plugins during main().
 class ConnectionKindRegistry {
   ConnectionKindRegistry._();
   static final instance = ConnectionKindRegistry._();

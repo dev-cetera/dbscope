@@ -15,16 +15,19 @@ class ExecuteCall {
 }
 
 class FakeDbExecutor implements DbExecutor {
-  FakeDbExecutor({this.kind = 'fake'});
+  FakeDbExecutor({this.dialect = SqlDialect.postgres});
 
   final List<ExecuteCall> calls = [];
   final List<DbResult> _scripted = [];
   var _open = true;
   var readOnly = false;
 
-  /// Reported backend kind; pass `kSqliteKind` to exercise SQLite branches.
   @override
-  final String kind;
+  String get kind => 'fake';
+
+  /// Pass [SqlDialect.sqlite] to exercise SQLite branches.
+  @override
+  final SqlDialect dialect;
 
   @override
   bool get isOpen => _open;

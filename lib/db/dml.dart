@@ -3,9 +3,14 @@ import 'dart:convert';
 import '../catalog/pg_type.dart';
 import '../db/executor.dart';
 import '../util/sql_quote.dart';
+import 'driver_value_text.dart';
 import 'edit_policy.dart';
-import 'pg_geometry.dart';
-import 'sqlite_kind.dart';
+
+/// Postgres's geometric types. None of them has a usable `=` (point, path
+/// and polygon have none at all; box and circle compare areas), and the
+/// driver can't send most of them back as a bind parameter, so the edit
+/// guard compares them as Postgres text.
+const _pgGeometricTypes = {'point', 'line', 'lseg', 'box', 'path', 'polygon', 'circle'};
 
 class UpdateResult {
   const UpdateResult({required this.affectedRows, required this.newValue});
@@ -31,9 +36,10 @@ class CellEditor {
       pkPlaceholders.add('${quoteIdent(primaryKey)} = \$${params.length}');
     }
     params.add(
-      conn.kind == kSqliteKind || !pgGeometricTypes.contains(policy.typeName.toLowerCase())
+      conn.dialect == SqlDialect.sqlite ||
+              !_pgGeometricTypes.contains(policy.typeName.toLowerCase())
           ? oldValue
-          : pgGeometryText(oldValue),
+          : DriverValueTextRegistry.instance.inputTextOf(oldValue),
     );
     final oldPlaceholder = '\$${params.length}';
 
@@ -46,7 +52,7 @@ class CellEditor {
     // SQLite before 3.39 (Android 13 and older phones) has no
     // `IS NOT DISTINCT FROM`; its `IS` is the same NULL-safe comparison and
     // works on every version.
-    final guard = conn.kind == kSqliteKind
+    final guard = conn.dialect == SqlDialect.sqlite
         ? '${quoteIdent(policy.column)} IS $oldPlaceholder'
         : _postgresGuard(policy, oldPlaceholder);
     final sql =
@@ -65,13 +71,14 @@ class CellEditor {
   /// of such a column ("operator does not exist: json = unknown").
   /// - json: compared as `jsonb` (key order and whitespace don't count).
   /// - xml: compared as text.
-  /// - geometric: the old value is sent as Postgres text ([pgGeometryText]),
+  /// - geometric: the old value is sent as Postgres text (the driver's
+  ///   [DriverValueTextRegistry] entry),
   ///   parsed by the server into the column's type and printed back, so
   ///   both sides are the server's own text form of the value.
   static String _postgresGuard(EditPolicy policy, String oldPlaceholder) {
     final column = quoteIdent(policy.column);
     final typeName = policy.typeName.toLowerCase();
-    if (pgGeometricTypes.contains(typeName)) {
+    if (_pgGeometricTypes.contains(typeName)) {
       return '$column::text IS NOT DISTINCT FROM ($oldPlaceholder::$typeName)::text';
     }
     final cast = switch (typeName) {

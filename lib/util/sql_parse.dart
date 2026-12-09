@@ -11,9 +11,7 @@
 // statement through the check unnoticed — which is why the dialect is a
 // required argument rather than defaulting to the permissive one.
 
-/// Which SQL lexer to follow. Derive it from an executor with
-/// `sqlDialectOf` (lib/meta/meta_sources.dart).
-enum SqlDialect { postgres, sqlite }
+import '../db/sql_dialect.dart';
 
 const _tab = 0x09;
 const _lineFeed = 0x0A;
@@ -83,8 +81,7 @@ List<String> bareWords(String sql, {required SqlDialect dialect}) {
   while (i < sql.length) {
     final next = _skipToken(sql, i, postgres: postgres);
     if (next > i) {
-      if (_isIdentStart(sql.codeUnitAt(i)) &&
-          !(postgres && _startsEscapeString(sql, i))) {
+      if (_isIdentStart(sql.codeUnitAt(i)) && !(postgres && _startsEscapeString(sql, i))) {
         words.add(sql.substring(i, next).toUpperCase());
       }
       i = next;

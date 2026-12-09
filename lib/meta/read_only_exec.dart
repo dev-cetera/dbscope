@@ -27,7 +27,6 @@ import 'dart:async';
 import '../db/executor.dart';
 import '../db/statement_timeout.dart';
 import '../query/cancel_token.dart';
-import 'meta_sources.dart';
 
 /// Whether [executor] can fence metadata SQL into read-only execution.
 bool canFenceReadOnly(DbExecutor executor) => executor.capabilities.transactions;
@@ -75,7 +74,7 @@ var _probeCounter = 0;
 /// wrong: under the extended query protocol the transaction starts at Parse
 /// and query_start is stamped at Execute, so they always differ.)
 Future<void> ensureNoOpenTransaction(DbExecutor executor) async {
-  if (isSqliteExecutor(executor)) return;
+  if (executor.dialect == SqlDialect.sqlite) return;
   final token = '${DateTime.now().microsecondsSinceEpoch}-${_probeCounter++}';
   await executor.execute(
     "SELECT set_config('dbscope.xact_probe', @token, true)",
@@ -115,7 +114,7 @@ Future<DbResult> executeReadOnly(
   if (!canFenceReadOnly(executor)) return run();
 
   return withMetaSession(executor, () async {
-    if (isSqliteExecutor(executor)) {
+    if (executor.dialect == SqlDialect.sqlite) {
       // Restore whatever the session had: a read-only connection already
       // has query_only on, and must keep it.
       final before = await executor.execute('PRAGMA query_only');

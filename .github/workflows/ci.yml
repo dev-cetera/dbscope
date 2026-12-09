@@ -38,6 +38,18 @@ jobs:
       - name: Test the hosted plugins package
         working-directory: packages/dbscope_hosted_plugins
         run: flutter test
+      - name: Test the Postgres plugin package
+        working-directory: packages/dbscope_postgres_plugin
+        run: flutter test
+      - name: Test the SQLite plugin package
+        working-directory: packages/dbscope_sqlite_plugin
+        run: flutter test
+      - name: Test the on-device SQLite plugin package
+        working-directory: packages/dbscope_sqflite_plugin
+        run: flutter test
+      - name: Test the shared Postgres package
+        working-directory: packages/dbscope_pg_core
+        run: dart test
 
   # The shipped target. Catches a broken macOS build (native plugins, pods,
   # entitlements) on the PR instead of at release time.

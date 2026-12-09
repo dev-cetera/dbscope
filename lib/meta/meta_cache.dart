@@ -236,7 +236,7 @@ class MetadataCache extends ChangeNotifier {
     Set<String>? viewAsRoleIds,
   ) async {
     final settings = profile.metadata;
-    final sqlite = isSqliteExecutor(executor);
+    final sqlite = executor.dialect == SqlDialect.sqlite;
 
     // One after the other on purpose: they share the window's single
     // connection, and the loads are a handful of short catalog queries.

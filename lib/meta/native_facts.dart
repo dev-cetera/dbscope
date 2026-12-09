@@ -14,7 +14,6 @@
 // cheap and always current.
 
 import '../db/executor.dart';
-import 'meta_sources.dart';
 
 class NativeFact {
   const NativeFact(this.label, this.detail, {this.comment});
@@ -66,7 +65,7 @@ Future<NativeFacts> loadColumnFacts(
   required String table,
   required String column,
 }) {
-  if (isSqliteExecutor(executor)) {
+  if (executor.dialect == SqlDialect.sqlite) {
     return _sqliteColumnFacts(executor, table, column);
   }
   return _postgresColumnFacts(executor, schema, table, column);
@@ -77,7 +76,7 @@ Future<NativeFacts> loadTableFacts(
   required String schema,
   required String table,
 }) {
-  if (isSqliteExecutor(executor)) return _sqliteTableFacts(executor, table);
+  if (executor.dialect == SqlDialect.sqlite) return _sqliteTableFacts(executor, table);
   return _postgresTableFacts(executor, schema, table);
 }
 

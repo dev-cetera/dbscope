@@ -23,11 +23,14 @@
 // protocol's CancelRequest; the proxy forwards it). The others still honour
 // the token by checking it before returning rows (best effort).
 
-import 'package:dbscope_pg_core/dbscope_pg_core.dart' show RowCap;
+import 'package:dbscope_row_cap/dbscope_row_cap.dart';
 
 import '../query/cancel_token.dart';
+import 'sql_dialect.dart';
 
-export 'package:dbscope_pg_core/dbscope_pg_core.dart' show RowCap, RowCapMode;
+export 'package:dbscope_row_cap/dbscope_row_cap.dart';
+
+export 'sql_dialect.dart';
 
 /// Backend-agnostic result of executing one statement.
 class DbResult {
@@ -95,9 +98,13 @@ class DbCapabilities {
 /// (server-side) and are created by the kind plugin that owns the profile.
 abstract class DbExecutor {
   /// The plugin kind that produced this executor (e.g. 'postgres',
-  /// 'sqlite'). Used by call sites that need to branch by backend or
-  /// gate features.
+  /// 'sqlite'). For messages and diagnostics; code that writes SQL branches
+  /// on [dialect] instead.
   String get kind;
+
+  /// The SQL this executor accepts. Catalog queries, paging, cell edits and
+  /// metadata SQL follow it.
+  SqlDialect get dialect;
 
   bool get isOpen;
 

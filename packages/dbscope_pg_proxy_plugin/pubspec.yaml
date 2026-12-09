@@ -9,6 +9,8 @@ environment:
 dependencies:
   dbscope:
     path: ../..
+  dbscope_pg_core:
+    path: ../dbscope_pg_core
   flutter:
     sdk: flutter
   uuid: ^4.5.3

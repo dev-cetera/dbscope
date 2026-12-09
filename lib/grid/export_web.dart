@@ -1,9 +1,6 @@
 // Web stub of ResultExporter. The web build can't write to a local
-// filesystem and doesn't ship the native sqlite3 binary, so this
-// implementation copies CSV/JSON to the clipboard instead of saving to
-// disk. There is no sqlite export: [ResultExporter.supportsSqliteExport] is
-// false and the UI hides the `.db` button.
-
+// filesystem, so this implementation copies SQL/CSV/JSON to the clipboard
+// instead of saving to disk.
 
 import 'package:flutter/services.dart';
 
@@ -11,9 +8,6 @@ import '../grid/data_grid.dart';
 import 'export_json.dart';
 
 class ResultExporter {
-  /// Whether [exportSqlite] can write a file on this platform.
-  static const supportsSqliteExport = false;
-
   static Future<String?> exportSqlText(
     String sql, {
     String suggestedName = 'query.sql',
@@ -43,13 +37,6 @@ class ResultExporter {
     return 'clipboard';
   }
 
-  static Future<String?> exportSqlite(
-    GridData data, {
-    String tableName = 'export',
-  }) async {
-    throw UnsupportedError('.db export is not available in the web build');
-  }
-
   static String _csvCell(Object? value) {
     if (value == null) return '';
     final text = value.toString();
@@ -58,10 +45,7 @@ class ResultExporter {
 
   static String _csvEscape(String text) {
     // A bare `\r` ends a record for RFC 4180 readers just like `\n` does.
-    if (text.contains(',') ||
-        text.contains('"') ||
-        text.contains('\n') ||
-        text.contains('\r')) {
+    if (text.contains(',') || text.contains('"') || text.contains('\n') || text.contains('\r')) {
       return '"${text.replaceAll('"', '""')}"';
     }
     return text;

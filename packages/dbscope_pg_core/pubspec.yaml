@@ -7,7 +7,12 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
+  dbscope_row_cap:
+    path: ../dbscope_row_cap
   # Capped below 3.6.0: lib/src/pg_session.dart imports the driver's on-demand
   # cancel from a private path, and 3.6.0 moved it. Update the import when
   # raising this.
   postgres: '>=3.5.11 <3.6.0'
+
+dev_dependencies:
+  test: ^1.25.0

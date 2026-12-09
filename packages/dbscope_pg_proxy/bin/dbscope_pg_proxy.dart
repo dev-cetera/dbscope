@@ -45,6 +45,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dbscope_pg_core/dbscope_pg_core.dart';
+import 'package:dbscope_row_cap/dbscope_row_cap.dart';
 import 'package:postgres/postgres.dart' as pg;
 
 /// Statements one client may have running or queued. They used to be bounded
@@ -375,7 +376,8 @@ class _Session {
       );
       final columns = run.schema?.columns ?? const <pg.ResultSchemaColumn>[];
       final isArray = [
-        for (final column in columns) PgValueText.isArrayTypeName(pgTypeNameForOid(column.type.oid)),
+        for (final column in columns)
+          PgValueText.isArrayTypeName(pgTypeNameForOid(column.type.oid)),
       ];
       await _send({
         'type': 'result',
