@@ -32,6 +32,11 @@ jobs:
           cache: true
 
       - run: flutter pub get
+      # The root analyze covers packages/ too. dbscope_pg_core's tests use
+      # package:test, which the app doesn't depend on, so resolve it first.
+      - name: Resolve the shared Postgres package
+        working-directory: packages/dbscope_pg_core
+        run: dart pub get
       - run: flutter analyze
       - run: flutter test
       # Packages with their own tests (the root run covers test/ only).
