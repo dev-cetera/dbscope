@@ -53,7 +53,8 @@ jobs:
           channel: stable
           cache: true
 
-      - run: flutter pub get
+      # The root analyze covers packages/ too (scripts/resolve_packages.sh).
+      - run: bash scripts/resolve_packages.sh
 
       # This deploy runs beside CI, not after it, so it gates itself: a push
       # that breaks analyze or the tests never reaches production.
