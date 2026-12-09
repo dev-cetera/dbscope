@@ -42,6 +42,16 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
+### **[P2]** Hosted plugins: every plugin kind from an endpoint, and capabilities that carry the caller's powers (owner direction, plan only)
+
+- **Where.** `packages/dbscope_hosted_plugins/`, `docs/architecture.md` "Hosted plugins".
+- **Why.** The owner's direction (2026-12-10), not yet built:
+  1. **Every plugin kind can come from an endpoint**, not only connection kinds: themes first, then any future plugin kind. Each is added by URL, shows who publishes it and asks before adding (as connection kinds do today), and is cached so it still works offline.
+  2. **The `capabilitiesUrl` answer grows from `{"readOnly": …}` to the caller's powers:** per table read / insert / update / delete, plus which dbscope features they get (export, AI, …). dbscope hides or greys out the rest; the database still enforces every rule. compledo implements the server side later; this entry is the format plan only.
+- **Effort.** `>1d`.
+- **Blocker.** a format design for both (manifest kinds beyond connections; the capabilities shape), agreed with the owner.
+- **Noticed.** 2026-12-10, owner direction relayed while building foreign-key pickers.
+
 ### **[P1]** Build the reference picker widget (foreign-key choices) once the owner picks a design
 
 - **Where.** `lib/grid/pg_grid_adapters.dart` (`EditPolicyCellEditor`), `lib/grid/inputs/column_input.dart`, the row dialog and `PropertyInspector`; core in `lib/catalog/column_reference.dart`, `lib/catalog/link_table.dart`, `lib/query/reference_choices.dart`, `lib/db/reference_selection.dart` (see `docs/architecture.md` "Reference pickers").
