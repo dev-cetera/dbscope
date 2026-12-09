@@ -8,6 +8,7 @@ import 'package:widgets/widgets.dart' hide AppMenuBar;
 import 'connection/registry.dart';
 import 'rpc/backend_client.dart';
 import 'rpc/scope.dart';
+import 'shell/app_overlay_registry.dart';
 import 'shell/app_state.dart';
 import 'shell/footer.dart';
 import 'shell/menu_bar.dart';
@@ -122,6 +123,8 @@ class _DBScopeAppState extends State<DBScopeApp> {
               ?child,
               for (final builder in _themePlugin?.overlays ?? const <WidgetBuilder>[])
                 builder(context),
+              // Plugin overlays (status banners), whatever the theme.
+              for (final builder in AppOverlayRegistry.instance.all) builder(context),
               // Only the host window checks for updates (main.dart starts it).
               if (widget.windowId == 0) const UpdatePrompt(),
             ],
