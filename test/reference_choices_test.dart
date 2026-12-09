@@ -150,7 +150,7 @@ void main() {
 
   test('a target with no obvious text column shows the key alone', () async {
     await executor.execute('CREATE TABLE codes (code TEXT PRIMARY KEY, weight INTEGER)');
-    await executor.execute(r"INSERT INTO codes VALUES ('x1', 3)");
+    await executor.execute("INSERT INTO codes VALUES ('x1', 3)");
     final source = await _load(
       executor,
       reference: _reference(table: 'codes', column: 'code'),
