@@ -21,7 +21,7 @@ void main() {
     });
 
     test('escapes quotes and backslashes', () {
-      expect(encodePgArrayLiteral([r'say "hi"', r'c:\x']), r'{"say \"hi\"","c:\\x"}');
+      expect(encodePgArrayLiteral(['say "hi"', r'c:\x']), r'{"say \"hi\"","c:\\x"}');
     });
 
     test('a Dart null is an unquoted NULL; the text NULL is quoted', () {
@@ -44,7 +44,7 @@ void main() {
     });
 
     test('round-trips awkward keys', () {
-      final keys = ['a,b', '{x}', r'q"uote', r'back\slash', ' spaced ', ''];
+      final keys = ['a,b', '{x}', 'q"uote', r'back\slash', ' spaced ', ''];
       expect(decodePgArrayLiteral(encodePgArrayLiteral(keys)), keys);
     });
 
