@@ -1,4 +1,5 @@
 import '../catalog/schema_catalog.dart';
+import '../catalog/table_privileges.dart';
 import '../db/edit_policy.dart';
 import '../grid/data_grid.dart';
 import '../meta/access_policy.dart';
@@ -106,6 +107,9 @@ class TableTab extends TabModel {
 
   /// The viewer's access to the table (schema metadata access control).
   AccessDecision tableAccess = AccessDecision.unrestricted;
+
+  /// What the database login may do with the table; set by each load.
+  TablePrivileges privileges = TablePrivileges.all;
 
   /// Metadata `display.defaultFilter` in force for the current load.
   String? defaultFilterApplied;

@@ -58,6 +58,16 @@ class ConnectionKindRegistry {
     _kinds[plugin.id] = plugin;
   }
 
+  /// Removes the kind registered as [id]. For plugins whose kinds come and
+  /// go at runtime (a hosted plugin the user removes). Saved profiles of
+  /// that kind stay, and fail to connect with "No connection-kind plugin
+  /// registered" until the kind is registered again.
+  void unregister(String id) {
+    if (_kinds.remove(id) == null) {
+      throw StateError('No connection kind plugin registered for "$id"');
+    }
+  }
+
   ConnectionKindPlugin? lookup(String id) => _kinds[id];
 
   List<ConnectionKindPlugin> get all => List.unmodifiable(_kinds.values);

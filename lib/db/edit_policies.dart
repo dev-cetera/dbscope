@@ -1,10 +1,11 @@
 // The one place an EditPolicy list is built for a table: the grid, the
 // Navigator's row list and row detail, and the Linked view's cards all use
-// it, so a column that access control or metadata makes read-only is
-// read-only everywhere.
+// it, so a column that access control, metadata or the database login's
+// own privileges make read-only is read-only everywhere.
 
 import '../catalog/pg_type.dart';
 import '../catalog/schema_catalog.dart';
+import '../catalog/table_privileges.dart';
 import '../meta/access_policy.dart';
 import '../meta/meta_cache.dart';
 import '../meta/meta_models.dart';
@@ -17,6 +18,7 @@ List<EditPolicy> buildEditPolicies({
   required String table,
   required List<ColumnInfo> columns,
   required List<String> pkColumns,
+  required TablePrivileges privileges,
   bool connectionReadOnly = false,
 }) {
   final snapshot = MetadataCache.instance.snapshotForExecutor(conn);
@@ -37,7 +39,10 @@ List<EditPolicy> buildEditPolicies({
     (column) => column.isMasked && pkColumns.contains(column.name),
   );
   final tableEditable =
-      tableAccess.level.atLeast(AccessLevel.edit) && !pkMasked && !(tablePolicy?.readOnly ?? false);
+      privileges.update &&
+      tableAccess.level.atLeast(AccessLevel.edit) &&
+      !pkMasked &&
+      !(tablePolicy?.readOnly ?? false);
 
   return [
     for (final column in columns)
@@ -47,6 +52,7 @@ List<EditPolicy> buildEditPolicies({
         table: table,
         pkColumns: pkColumns,
         connectionReadOnly: connectionReadOnly,
+        privileges: privileges,
         tableAccess: tableAccess,
         tableEditable: tableEditable,
         pkMasked: pkMasked,
@@ -66,6 +72,7 @@ EditPolicy _policyFor(
   required String table,
   required List<String> pkColumns,
   required bool connectionReadOnly,
+  required TablePrivileges privileges,
   required AccessDecision tableAccess,
   required bool tableEditable,
   required bool pkMasked,
@@ -75,7 +82,9 @@ EditPolicy _policyFor(
 }) {
   String? reason;
   if (!tableEditable) {
-    if (pkMasked) {
+    if (!privileges.update) {
+      reason = privileges.whyNoUpdate;
+    } else if (pkMasked) {
       reason = 'The primary key is masked for you, so rows cannot be edited.';
     } else if (tablePolicy?.readOnly ?? false) {
       reason = tablePolicy?.reason ?? 'Metadata marks this table read-only.';

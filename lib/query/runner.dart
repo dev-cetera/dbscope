@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../catalog/pg_type.dart';
 import '../catalog/schema_catalog.dart';
+import '../catalog/table_privileges.dart';
 import '../connection/profile.dart';
 import '../db/edit_policies.dart';
 import '../db/edit_policy.dart';
@@ -35,6 +36,7 @@ class TableLoadResult {
     required this.pkColumns,
     required this.indexedColumns,
     required this.editPolicies,
+    required this.privileges,
     required this.pager,
     required this.firstRows,
     required this.elapsed,
@@ -52,6 +54,9 @@ class TableLoadResult {
   final List<String> pkColumns;
   final Set<String> indexedColumns;
   final List<EditPolicy> editPolicies;
+
+  /// What the database login may do with this table (`has_table_privilege`).
+  final TablePrivileges privileges;
   final KeysetPager pager;
   final List<List<Object?>> firstRows;
   final Duration elapsed;
@@ -143,13 +148,14 @@ class TableLoader {
       );
     }
     final catalog = SchemaCatalog(conn);
-    // The three catalog queries are independent. Fire them in parallel so
+    // The catalog queries are independent. Fire them in parallel so
     // we pay one pipelined round-trip for the lot instead of three serial
     // ones — biggest win on a high-latency / remote DB.
     final catalogResults = await Future.wait<Object>([
       catalog.listColumns(schema, table),
       catalog.primaryKey(schema, table),
       catalog.indexedColumns(schema, table),
+      catalog.tablePrivileges(schema, table),
       // The table's real column names. The tenant and soft-delete filters
       // must apply whether or not the viewer may see their column, so they
       // are decided from this list, never from the access-filtered one.
@@ -158,8 +164,9 @@ class TableLoader {
     final columns = catalogResults[0] as List<ColumnInfo>;
     final primaryKeyColumns = catalogResults[1] as List<String>;
     final indexed = catalogResults[2] as Set<String>;
+    final privileges = catalogResults[3] as TablePrivileges;
     final realColumnNames = {
-      for (final column in catalogResults[3] as List<ColumnInfo>) column.name,
+      for (final column in catalogResults[4] as List<ColumnInfo>) column.name,
     };
     final columnNames = {for (final column in columns) column.name};
     final maskedNames = {
@@ -218,6 +225,7 @@ class TableLoader {
       table: table,
       columns: columns,
       pkColumns: primaryKeyColumns,
+      privileges: privileges,
       connectionReadOnly: connectionReadOnly,
     );
 
@@ -234,6 +242,7 @@ class TableLoader {
       pkColumns: primaryKeyColumns,
       indexedColumns: indexed,
       editPolicies: policies,
+      privileges: privileges,
       pager: pager,
       firstRows: first.rows,
       elapsed: stopwatch.elapsed,
@@ -374,7 +383,9 @@ class QueryRunner {
     // Only a plain read can stop at the limit: anything else has to finish.
     final rowCap = RowCap(
       maxRows,
-      mode: isPlainRead(trimmed, dialect: sqlDialectOf(conn)) ? RowCapMode.stopAtLimit : RowCapMode.readAndDrop,
+      mode: isPlainRead(trimmed, dialect: sqlDialectOf(conn))
+          ? RowCapMode.stopAtLimit
+          : RowCapMode.readAndDrop,
     );
     // Metadata-defined SQL runs fenced into a read-only transaction.
     final result = readOnly
@@ -408,7 +419,6 @@ class QueryRunner {
       truncated: result.truncated,
     );
   }
-
 }
 
 class _CancelledException implements Exception {

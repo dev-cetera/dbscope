@@ -34,6 +34,10 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # Packages with their own tests (the root run covers test/ only).
+      - name: Test the hosted plugins package
+        working-directory: packages/dbscope_hosted_plugins
+        run: flutter test
 
   # The shipped target. Catches a broken macOS build (native plugins, pods,
   # entitlements) on the PR instead of at release time.

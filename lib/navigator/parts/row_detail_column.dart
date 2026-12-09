@@ -69,15 +69,18 @@ class _RowDetailColumnState extends State<RowDetailColumn> {
         pkColumns: primaryKeyColumns,
         pkValues: values,
       );
+      final privileges = await catalog.tablePrivileges(step.schema, step.table);
       final policies = buildEditPolicies(
         conn: executor,
         schema: step.schema,
         table: step.table,
         columns: columns,
         pkColumns: primaryKeyColumns,
+        privileges: privileges,
       );
       if (!mounted) return;
       step.columns = columns;
+      step.privileges = privileges;
       step.editPolicies = policies;
       step.row = row;
       step.isLoading = false;
@@ -140,6 +143,7 @@ class _RowDetailColumnState extends State<RowDetailColumn> {
       table: step.table,
       columns: step.columns,
       pkColumns: primaryKeyColumns,
+      privileges: step.privileges,
       profile: ConnectionRegistry.instance.profileById(
         widget.tab.connectionId,
       ),

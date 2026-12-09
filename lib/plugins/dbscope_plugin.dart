@@ -1,6 +1,7 @@
 import 'package:ai_broker/ai_broker.dart' show AiBrokerRegistry;
 
 import '../db/plugin.dart';
+import '../shell/app_overlay_registry.dart';
 import '../shell/menu_spec.dart';
 import '../shell/sidebar_table_actions.dart';
 import '../shell/theme_registry.dart';
@@ -16,6 +17,7 @@ abstract class DbscopeHost {
   MenuContributionRegistry get menus;
   SidebarTableActionRegistry get sidebarActions;
   AiBrokerRegistry get aiBrokers;
+  AppOverlayRegistry get overlays;
 }
 
 /// Single entry point implemented by every plugin in the workspace.
@@ -55,6 +57,8 @@ class _DefaultHost implements DbscopeHost {
   SidebarTableActionRegistry get sidebarActions => SidebarTableActionRegistry.instance;
   @override
   AiBrokerRegistry get aiBrokers => AiBrokerRegistry.instance;
+  @override
+  AppOverlayRegistry get overlays => AppOverlayRegistry.instance;
 }
 
 /// Aggregating registry. main.dart calls

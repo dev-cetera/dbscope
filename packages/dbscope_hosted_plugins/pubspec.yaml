@@ -1,0 +1,29 @@
+name: dbscope_hosted_plugins
+description: >-
+  Hosted plugins for DBScope. A hosted plugin is a declarative JSON manifest
+  fetched from an HTTPS endpoint: it names connection kinds that sign in
+  through the browser and send SQL to a dbscope_pg_proxy-protocol endpoint
+  with a bearer token. No code is downloaded or run.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  crypto: ^3.0.7
+  dbscope:
+    path: ../..
+  dbscope_pg_proxy_plugin:
+    path: ../dbscope_pg_proxy_plugin
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.0
+  url_launcher: ^6.3.1
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

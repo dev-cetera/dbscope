@@ -239,6 +239,7 @@ class _TableTabViewState extends State<TableTabView> {
         widget.tab.effectiveSoftDeleteColumn = result.effectiveSoftDeleteColumn;
         widget.tab.tenantFilterApplied = result.tenantFilterApplied;
         widget.tab.tableAccess = result.tableAccess;
+        widget.tab.privileges = result.privileges;
         widget.tab.defaultFilterApplied = result.defaultFilterApplied;
         widget.tab.defaultFilterPending = result.defaultFilterPending;
         widget.tab.hardDeleteRefusal = result.hardDeleteRefusal;
@@ -571,6 +572,7 @@ class _TableTabViewState extends State<TableTabView> {
       table: tab.table,
       columns: tab.catalogColumns,
       pkColumns: tab.pkColumns,
+      privileges: tab.privileges,
       profile: ConnectionRegistry.instance.profileById(tab.connectionId),
     ).whyNoDelete(pkColumns: tab.pkColumns, pkValues: pkValues);
     if (refusal != null) {
@@ -646,6 +648,7 @@ class _TableTabViewState extends State<TableTabView> {
       table: tab.table,
       columns: tab.catalogColumns,
       pkColumns: tab.pkColumns,
+      privileges: tab.privileges,
     ).whyNoInsert(pkColumns: tab.pkColumns);
     if (insertRefusal != null) {
       showToast(context, insertRefusal);
@@ -1048,6 +1051,11 @@ class _TableTabViewState extends State<TableTabView> {
                 'and delete are disabled.',
             severity: BannerSeverity.info,
           )
+        else if (!readOnly && tab.privileges.notice != null)
+          AppBanner(
+            message: tab.privileges.notice!,
+            severity: BannerSeverity.info,
+          )
         else if (!readOnly)
           const AppBanner(
             message:
@@ -1351,7 +1359,10 @@ class TableTabHeader extends StatelessWidget {
             tooltip: 'Insert row',
             icon: const Icon(Icons.add_circle_outline, size: 18.0),
             onPressed:
-                (readOnly || tab.isLoading || !tab.tableAccess.level.atLeast(AccessLevel.full))
+                (readOnly ||
+                    tab.isLoading ||
+                    !tab.privileges.insert ||
+                    !tab.tableAccess.level.atLeast(AccessLevel.full))
                 ? null
                 : onInsert,
           ),

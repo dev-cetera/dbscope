@@ -2,6 +2,11 @@
 
 ---
 
+## 2026-12-09
+
+- Hosted plugins: File > Add plugin from URL... installs a connection kind described by a JSON manifest; you sign in in your browser and dbscope queries through the publisher's endpoint (packages/dbscope_hosted_plugins) (2026-12-09)
+- Postgres connections respect the login's own privileges: tables it can't SELECT are hidden, and the grid is read-only with a plain reason where it lacks UPDATE, INSERT or DELETE (2026-12-09)
+
 ## 2026-11-07
 
 - A table that fails to load its next page now says so instead of looking finished (2026-11-07)

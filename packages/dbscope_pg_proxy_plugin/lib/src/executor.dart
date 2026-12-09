@@ -52,11 +52,7 @@ class PgProxyExecutor implements DbExecutor {
     if (proxyUrl.isEmpty) {
       throw StateError('PgProxy profile has no proxyUrl set.');
     }
-    final channel = WebSocketChannel.connect(Uri.parse(proxyUrl));
-    await channel.ready;
-    final executor = PgProxyExecutor._(channel);
-    final openMessage = <String, Object?>{
-      'type': 'open',
+    return connect(Uri.parse(proxyUrl), {
       'host': profile.host,
       'port': profile.port,
       'database': profile.database,
@@ -64,10 +60,23 @@ class PgProxyExecutor implements DbExecutor {
       'password': profile.password,
       'sslMode': _sslName(profile.sslMode),
       if ((extra['sharedSecret'] as String?)?.isNotEmpty ?? false) 'secret': extra['sharedSecret'],
-    };
+    });
+  }
+
+  /// Opens a WebSocket to [url] and sends one `open` frame carrying
+  /// [openFields], then waits for `ready`. [open] sends database
+  /// credentials; a hosted endpoint is sent `{token}` instead (see the
+  /// wire protocol in packages/dbscope_pg_proxy/README.md).
+  static Future<PgProxyExecutor> connect(
+    Uri url,
+    Map<String, Object?> openFields,
+  ) async {
+    final channel = WebSocketChannel.connect(url);
+    await channel.ready;
+    final executor = PgProxyExecutor._(channel);
     final ready = Completer<void>();
     executor._readyCompleter = ready;
-    executor._channel.sink.add(jsonEncode(openMessage));
+    executor._channel.sink.add(jsonEncode({'type': 'open', ...openFields}));
     try {
       await ready.future.timeout(_kReadyTimeout);
     } catch (e) {

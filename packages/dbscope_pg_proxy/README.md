@@ -74,12 +74,23 @@ One WebSocket owns one Postgres connection for its lifetime.
 | Direction        | Frame                                                      |
 |------------------|------------------------------------------------------------|
 | client → server  | `{type: open, host, port, database, username, password, sslMode, secret?}` |
+| client → server  | `{type: open, token}` (hosted endpoint, see below)          |
 | client → server  | `{type: execute, id, sql, positional?, named?, maxRows?, rowCapMode?}` |
 | client → server  | `{type: cancel, id}` (stops that running `execute`)        |
 | client → server  | `{type: close}`                                            |
 | server → client  | `{type: ready}` (after a successful open)                  |
 | server → client  | `{type: result, id, columns: [{name, typeOid}], rows, affected, truncated?, cancelled?}` |
 | server → client  | `{type: error, id?, code?, message, constraintName?}`      |
+
+**Hosted endpoints.** A server that holds its own database login and
+identifies the user by a bearer token (a dbscope hosted plugin's query
+endpoint, documented in dbscope's `docs/architecture.md`) receives
+`{type: open, token}` instead of database credentials. Browsers can't set
+an `Authorization` header on a WebSocket, so the token travels in this
+first frame on every platform. Everything after `ready` is identical. This
+proxy binary does not read `token`: it always needs the database
+credentials.
+
 
 `rowCapMode` says how `maxRows` is enforced. `readAndDrop` (the default) runs
 the statement to the end and drops the extra rows. `stopAtLimit` wraps it in

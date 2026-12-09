@@ -203,18 +203,21 @@ class _RowListColumnState extends State<RowListColumn> {
         explicitColumns: MetadataCache.instance.policyForExecutor(executor).active,
       );
       final firstPage = await pager.fetchNext();
+      final privileges = await catalog.tablePrivileges(step.schema, step.table);
 
       // Superseded by a newer load, which owns the step's state now.
       if (!mounted || !_loads.isCurrent(ticket)) return;
       step.columns = allColumns;
       step.pkColumns = primaryKeyColumns;
       step.indexedColumns = indexed;
+      step.privileges = privileges;
       step.editPolicies = buildEditPolicies(
         conn: executor,
         schema: step.schema,
         table: step.table,
         columns: allColumns,
         pkColumns: primaryKeyColumns,
+        privileges: privileges,
       );
       step.catalogLoaded = true;
       step.pager = pager;
@@ -450,6 +453,7 @@ class _RowListColumnState extends State<RowListColumn> {
       table: step.table,
       columns: step.columns,
       pkColumns: step.pkColumns,
+      privileges: step.privileges,
     );
     final refusal = step.pkColumns.isEmpty || step.editPolicies.isEmpty
         ? 'Cannot insert: table has no primary key.'

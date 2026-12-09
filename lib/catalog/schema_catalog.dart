@@ -8,6 +8,7 @@ import '../meta/meta_sources.dart';
 import '../util/db_coerce.dart';
 import '../util/sql_quote.dart';
 import 'pg_type.dart';
+import 'table_privileges.dart';
 
 class SchemaInfo {
   const SchemaInfo(this.name, {required this.isSystem});
@@ -207,6 +208,7 @@ class SchemaCatalog {
  SELECT oid FROM pg_namespace WHERE nspname = t.table_schema
  )
  WHERE t.table_schema = @schema
+ AND has_table_privilege(format('%I.%I', t.table_schema, t.table_name), 'SELECT')
  ORDER BY t.table_name
  ''',
       named: {'schema': schema},
@@ -220,6 +222,29 @@ class SchemaCatalog {
           estimatedRows: toInt(row[2]) ?? -1,
         ),
     ];
+  }
+
+  /// What the database login may do with [schema].[table]
+  /// (`has_table_privilege`). SQLite has no privileges: [TablePrivileges.all].
+  Future<TablePrivileges> tablePrivileges(String schema, String table) async {
+    if (_isSqlite) return TablePrivileges.all;
+    final result = await conn.execute(
+      '''
+ SELECT
+ has_table_privilege(@relation::text, 'SELECT'),
+ has_table_privilege(@relation::text, 'INSERT'),
+ has_table_privilege(@relation::text, 'UPDATE'),
+ has_table_privilege(@relation::text, 'DELETE')
+ ''',
+      named: {'relation': '${quoteIdent(schema)}.${quoteIdent(table)}'},
+    );
+    final row = result.first;
+    return TablePrivileges(
+      select: toBool(row[0]),
+      insert: toBool(row[1]),
+      update: toBool(row[2]),
+      delete: toBool(row[3]),
+    );
   }
 
   Future<List<TableInfo>> _sqliteListTables(String schema) async {
