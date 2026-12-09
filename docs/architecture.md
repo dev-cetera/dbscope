@@ -213,7 +213,7 @@ The session (`HostedSession`: token, expiry, refresh token) is stored as the pro
 
 ## Quick connect (`packages/dbscope_quick_connect/`)
 
-Quick connect lets any tool hand dbscope a ready connection: one step, no form, no passphrase. The tool serves a **connection offer** (JSON) at an address; dbscope fetches it, saves it as an ordinary connection (secret in the keychain) and opens it. An offer describes a connection of **any kind dbscope has** (direct Postgres, Cloud SQL, pg-proxy, SQLite, a hosted plugin's kind), as the same fields a saved profile holds. The package is a normal `DbscopePlugin` (`QuickConnectPlugin`): it reaches kinds only through `ConnectionKindRegistry`, reads its launch address through `host.autoConnect`, and the core gained one generic hook for it, `ConnectionRegistry.isConnectedFor`.
+Quick connect lets any tool hand dbscope a ready connection: one step, no form, no passphrase. The tool serves a **connection offer** (JSON) at an address; dbscope fetches it and opens it as a **session profile** (`ProfileLifetime.session`): in the picker for this run only, its secret held in memory, never written to disk or the keychain, and never the connection reopened at the next start. An offer is one-time by design: only the tool that served it can give a new secret, so a saved copy could only fail later. An offer describes a connection of **any kind dbscope has** (direct Postgres, Cloud SQL, pg-proxy, SQLite, a hosted plugin's kind), as the same fields a saved profile holds. The package is a normal `DbscopePlugin` (`QuickConnectPlugin`): it reaches kinds only through `ConnectionKindRegistry`, reads its launch address through `host.autoConnect`, and the core gained one generic hook for it, `ConnectionRegistry.isConnectedFor`.
 
 **Three ways in.**
 
@@ -238,10 +238,10 @@ Quick connect lets any tool hand dbscope a ready connection: one step, no form, 
 ```
 
 - `connection` holds a saved profile's own fields (`ConnectionProfile.toJson`): `kind`, `name` and `readOnly` are required; `host`, `port`, `database`, `username`, `sslMode` and `extra` (the kind's own settings) are optional and default as a profile's do. The id and the user's own settings (tenant filter, table overrides, metadata) are not offered. `kind` must be a kind this dbscope has registered, or the offer is refused naming it.
-- `secret` (optional) becomes the profile's password, so it lives in the keychain like every other. `readOnly` is the producer's to set; the user can still switch it, and the database's own privileges decide either way.
+- `secret` (optional) becomes the profile's password, held in memory for this run only (never the keychain). `readOnly` is the producer's to set; the user can still switch it, and the database's own privileges decide either way.
 - `expiresAt` (optional, UTC) is when the secret stops working. An expired offer is refused.
 - The saved profile's id is derived from where the connection goes (kind, host, port, database, user, `extra`), not its name, secret or read-only flag, so the same connection offered again updates one saved entry.
-- **A refusal** is any answer but 200; send `{"error": "<one plain sentence>"}` and dbscope shows that sentence (a missing permission, say). Otherwise it shows the HTTP status.
+- **A refusal** is any answer but 200; send `{"error": "<one plain sentence>"}` and dbscope shows it as the provider's words: "The connection's provider refused: <sentence>" (a missing permission, say). Otherwise it shows the HTTP status. dbscope adds no advice of its own: only the provider knows what fixes it.
 
 **Renewal.** While a connection from an offer with `expiresAt` is open, dbscope fetches **the same address** again a minute before the expiry (half the secret's lifetime when that is shorter), saves the new secret and reopens the connection with it, without changing the active connection. A connection the user closed is not renewed. A fetch that fails, or an offer that now describes a different connection, shows a banner; the connection keeps working until its secret runs out. dbscope remembers the address only in memory, for this run: a renewal works only while the tool that served it keeps serving it, so a tool controls a session's length by how long it serves.
 

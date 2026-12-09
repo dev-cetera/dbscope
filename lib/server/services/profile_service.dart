@@ -59,7 +59,7 @@ class ProfileService {
       // Handed back only on demand to whoever opens a connection — the
       // server's ConnectionService and each window's ConnectionRegistry.
       // profile.list never includes it.
-      return {'password': await _secure.readPassword(id) ?? ''};
+      return {'password': await passwordFor(id)};
     });
   }
 
@@ -93,7 +93,7 @@ class ProfileService {
     if (profile.forgetPassword && profile.password.isEmpty) {
       await _store.forgetPassword(profile.id);
     }
-    await _store.save(_profiles);
+    await _store.save(_saved());
     _bus.publish('profile.changed', {
       'profiles': [for (final stored in _profiles) _toJson(stored)],
     });
@@ -104,13 +104,30 @@ class ProfileService {
     final removed = _profiles.where((profile) => profile.id == id).toList();
     _profiles = _profiles.where((profile) => profile.id != id).toList();
     for (final profile in removed) {
-      await _store.delete(profile);
+      if (profile.lifetime == ProfileLifetime.saved) await _store.delete(profile);
     }
-    await _store.save(_profiles);
+    await _store.save(_saved());
     _bus.publish('profile.changed', {
       'profiles': [for (final profile in _profiles) _toJson(profile)],
     });
   }
+
+  /// [id]'s password: from the keychain, or from memory for a session
+  /// profile, whose password is never written to the keychain.
+  Future<String> passwordFor(String id) async {
+    await _ensureLoaded();
+    final session = _profiles
+        .where((profile) => profile.id == id && profile.lifetime == ProfileLifetime.session)
+        .firstOrNull;
+    if (session != null) return session.password;
+    return await _secure.readPassword(id) ?? '';
+  }
+
+  /// The profiles written to disk: session profiles live in memory only.
+  List<ConnectionProfile> _saved() => [
+    for (final profile in _profiles)
+      if (profile.lifetime == ProfileLifetime.saved) profile,
+  ];
 
   // Server-side accessor used by ConnectionService and jobs.
   Future<ConnectionProfile?> resolve(String id) async {

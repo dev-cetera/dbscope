@@ -36,6 +36,8 @@ void main() {
     expect(profile.name, 'Example (local)');
     expect(profile.readOnly, isTrue);
     expect(profile.password, 'token-1');
+    // One-time by design: never saved, never reopened at the next start.
+    expect(profile.lifetime, ProfileLifetime.session);
     expect(profile.extra, {'proxyUrl': 'ws://127.0.0.1:8099/query', 'signIn': 'accessToken'});
     expect(offer.expiresAt, DateTime.utc(2026, 12, 9, 11));
   });

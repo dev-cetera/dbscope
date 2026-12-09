@@ -152,15 +152,18 @@ QuickConnectOffer parseQuickConnectOffer(
     sslMode: sslMode ?? SslMode.disable,
     readOnly: readOnly,
     extra: extra,
+    // One-time by design: only the tool that served it can give a new
+    // secret, so it is never saved or reopened at the next start.
+    lifetime: ProfileLifetime.session,
   );
   return QuickConnectOffer(profile: profile, expiresAt: expiresAt);
 }
 
-/// The id an offer's profile is saved under: derived from where it
-/// connects (kind, address, database, user and the kind's settings), not
-/// from its name, secret or read-only flag. Offering the same connection
-/// again, with a new secret or read-only switched, updates the same saved
-/// connection instead of adding another to the picker.
+/// The id an offer's profile is kept under for this run: derived from
+/// where it connects (kind, address, database, user and the kind's
+/// settings), not from its name, secret or read-only flag. Offering the
+/// same connection again, with a new secret or read-only switched, updates
+/// the same connection instead of adding another to the picker.
 String quickConnectProfileId({
   required String kind,
   required String host,
