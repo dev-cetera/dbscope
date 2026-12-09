@@ -4,6 +4,7 @@
 
 ## 2026-12-09
 
+- meta_live_pg_test: a table the policy hides (dbscope's own tables without manage) must list no columns, its primary key included; the check no longer expects that key to stay (2026-12-09)
 - Every database engine is a plugin: Postgres + Cloud SQL to packages/dbscope_postgres_plugin, local SQLite to packages/dbscope_sqlite_plugin, RowCap to packages/dbscope_row_cap, pgGeometryText to dbscope_pg_core; core gains DbExecutor.dialect (SqlDialect), host.jobs/driverValueTexts/resultExports/autoConnect and LocalFileConnectionKind (2026-12-09)
 - Hosted plugins: File > Add plugin from URL... installs a connection kind described by a JSON manifest; you sign in in your browser and dbscope queries through the publisher's endpoint (packages/dbscope_hosted_plugins) (2026-12-09)
 - Postgres connections respect the login's own privileges: tables it can't SELECT are hidden, and the grid is read-only with a plain reason where it lacks UPDATE, INSERT or DELETE (2026-12-09)
