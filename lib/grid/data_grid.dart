@@ -18,6 +18,7 @@ import '../meta/meta_models.dart';
 import '../shell/app_state.dart';
 import 'grid_data.dart';
 import 'pg_grid_adapters.dart';
+import 'reference/reference_picker.dart';
 
 export 'grid_data.dart';
 
@@ -44,6 +45,7 @@ class DataGrid extends StatefulWidget {
     this.contextMenuExtras,
     this.headerBuilder,
     this.displayByColumn = const {},
+    this.referencePicker,
   });
   final GridData data;
   final bool isLoading;
@@ -79,6 +81,10 @@ class DataGrid extends StatefulWidget {
 
   /// Metadata display (value renderers) by column name.
   final Map<String, DisplaySpec> displayByColumn;
+
+  /// Reference columns' labels and picker. Cells show the labels on any
+  /// connection; the picker opens only where the column is editable.
+  final ReferencePickerHost? referencePicker;
 
   @override
   State<DataGrid> createState() => _DataGridState();
@@ -176,8 +182,9 @@ class _DataGridState extends State<DataGrid> {
         onFollowLink: widget.onFollowLink,
         viewMode: widget.viewMode,
         displayByColumn: widget.displayByColumn,
+        referenceColumns: widget.referencePicker?.columns,
       ),
-      cellEditor: EditPolicyCellEditor(policies),
+      cellEditor: EditPolicyCellEditor(policies, referencePicker: widget.referencePicker),
       style: gridStyleFromPalette(palette),
       rowHeight: _rowHeight,
       onLoadMore: widget.onLoadMore,

@@ -42,6 +42,32 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
+### **[P3] [SIMPLE]** Clear the analyzer infos and format drift already on `main`
+
+- **Where.** `packages/dbscope_pg_core/test/pg_geometry_text_test.dart` (15 infos), `packages/dbscope_pg_core/test/pg_type_names_test.dart` (7); `dart format` would change 10 files under `lib/` and `test/` (`lib/connection/registry.dart`, `lib/main.dart`, `lib/table/table_tab_view.dart`, …).
+- **Why.** `fvm flutter analyze` reports 22 issues and `dart format --set-exit-if-changed lib test` fails on files nobody touched, so a branch's own checks can't come out clean.
+- **Effort.** `<15min`.
+- **Blocker.** none.
+- **Noticed.** 2026-12-10, while running checks for feat/fk-dropdowns.
+
+### **[P2]** Hosted plugins: every plugin kind from an endpoint, and capabilities that carry the caller's powers (owner direction, plan only)
+
+- **Where.** `packages/dbscope_hosted_plugins/`, `docs/architecture.md` "Hosted plugins".
+- **Why.** The owner's direction (2026-12-10), not yet built:
+  1. **Every plugin kind can come from an endpoint**, not only connection kinds: themes first, then any future plugin kind. Each is added by URL, shows who publishes it and asks before adding (as connection kinds do today), and is cached so it still works offline.
+  2. **The `capabilitiesUrl` answer grows from `{"readOnly": …}` to the caller's powers:** per table read / insert / update / delete, plus which dbscope features they get (export, AI, …). dbscope hides or greys out the rest; the database still enforces every rule. compledo implements the server side later; this entry is the format plan only.
+- **Effort.** `>1d`.
+- **Blocker.** a format design for both (manifest kinds beyond connections; the capabilities shape), agreed with the owner.
+- **Noticed.** 2026-12-10, owner direction relayed while building foreign-key pickers.
+
+### **[P2]** Reference picker: link tables, the row dialog and the inspector
+
+- **Where.** `lib/grid/reference/` (the grid popover, built), `lib/catalog/link_table.dart` (`linkTableRelations`, `diffLinkKeys`, built and tested), the row dialog and `PropertyInspector`.
+- **Why.** The grid's popover covers foreign-key and `link`-declared array columns. Not yet: a link table's multi choice on the parent row (load its current rows paged, write the add/remove diff as inserts and deletes), the picker in the row dialog and the inspector, and an empty-string key on a nullable column (`CellEditor.parseValue`'s `nullIfBlank` turns `OneReference('')` into NULL; it should be refused or written as `''`).
+- **Effort.** `<1d`.
+- **Blocker.** none.
+- **Noticed.** 2026-12-10, while building the grid picker.
+
 ### **[P3]** Load PGlite's non-contrib extensions (pgvector and the like) when a database uses them
 
 - **Where.** `packages/dbscope_pglite_plugin/js/pglite_server.mjs` (`contribExtensions`).

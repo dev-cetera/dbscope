@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-10
+
+- Foreign-key cells open a picker under the cell (search, None, labels, ticks for many, keyboard), show their row's label beside the key, and show a database refusal in place (2026-12-10)
+
 ## 2026-12-09
 
 - PGlite: dbscope asks before closing a dump connection with unsaved edits (Save… / Don't save / Cancel on Disconnect, Cancel, edit, remove, link re-import and quit; a quick-connect renewal refuses instead) through core's HoldsUnsavedWork (lib/db/unsaved_work.dart, lib/connection/close_prompt.dart) (2026-12-09)
