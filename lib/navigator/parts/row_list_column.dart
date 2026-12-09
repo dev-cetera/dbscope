@@ -110,7 +110,7 @@ class _RowListColumnState extends State<RowListColumn> {
       // SQLite has neither `::text` nor `~*`; SqliteExecutor registers a
       // regex function for it.
       wheres.add(
-        executor != null && sqlDialectOf(executor) == SqlDialect.sqlite
+        executor != null && executor.dialect == SqlDialect.sqlite
             ? '$kSqliteIRegexpFunction($placeholder, CAST(${quoteIdent(column)} AS TEXT))'
             : '(${quoteIdent(column)})::text ~* $placeholder',
       );

@@ -20,7 +20,6 @@ import '../chart_sql.dart';
 import '../masked_value.dart';
 import '../meta_cache.dart';
 import '../meta_models.dart';
-import '../meta_sources.dart';
 import '../read_only_exec.dart';
 
 /// How long the client waits past the chart's own timeout before giving up,
@@ -111,7 +110,7 @@ Future<ChartData> runChart(
 }) async {
   final snapshot = MetadataCache.instance.snapshotForExecutor(executor);
   final policy = snapshot?.policy ?? AccessPolicy.unrestricted;
-  final dialect = sqlDialectOf(executor);
+  final dialect = executor.dialect;
   final timeout = Duration(milliseconds: chart.timeoutMs.clamp(500, 120000));
 
   // The executor stops the statement at [timeout] (statement_timeout inside

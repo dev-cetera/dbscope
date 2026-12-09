@@ -5,26 +5,19 @@ import 'package:yaml/yaml.dart';
 
 import '../connection/profile.dart';
 import '../db/executor.dart';
-import '../db/sqlite_kind.dart';
 import '../util/portable_io.dart';
-import '../util/sql_parse.dart';
 import '../util/sql_quote.dart';
 import 'meta_models.dart';
 import 'meta_parse.dart';
 import 'meta_settings.dart';
 import 'selector.dart';
 
-bool isSqliteExecutor(DbExecutor executor) => executor.kind == kSqliteKind;
-
-SqlDialect sqlDialectOf(DbExecutor executor) =>
-    isSqliteExecutor(executor) ? SqlDialect.sqlite : SqlDialect.postgres;
-
 /// Native catalog comments: Postgres `COMMENT ON TABLE/COLUMN`. SQLite has
 /// no comments, so it contributes nothing there.
 class NativeCommentSource {
   static Future<MetaSourceData> load(DbExecutor executor) async {
     final builder = MetaSourceBuilder(MetaSourceKind.native);
-    if (isSqliteExecutor(executor)) return builder.build();
+    if (executor.dialect == SqlDialect.sqlite) return builder.build();
     try {
       final result = await executor.execute('''
  SELECT n.nspname, c.relname, a.attname, d.description
@@ -146,7 +139,7 @@ class MetaTableNames {
     DbExecutor executor,
     MetadataSettings settings,
   ) {
-    final sqlite = isSqliteExecutor(executor);
+    final sqlite = executor.dialect == SqlDialect.sqlite;
     String name(String logicalName) => physical(logicalName, settings, sqlite: sqlite);
     if (sqlite) {
       return MetaTableNames(
@@ -326,7 +319,7 @@ class DbTableSource {
     DbExecutor executor,
     MetadataSettings settings,
   ) async {
-    final sqlite = isSqliteExecutor(executor);
+    final sqlite = executor.dialect == SqlDialect.sqlite;
     // Physical name → logical name.
     final byPhysical = {
       for (final logicalName in MetaTableNames.logical)

@@ -33,6 +33,9 @@ final _now = DateTime.utc(2026, 12, 9, 10);
 class _OpenedExecutor implements DbExecutor {
   @override
   String get kind => 'test';
+
+  @override
+  SqlDialect get dialect => SqlDialect.postgres;
   @override
   bool get isOpen => true;
   @override

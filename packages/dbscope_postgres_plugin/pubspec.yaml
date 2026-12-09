@@ -1,0 +1,25 @@
+name: dbscope_postgres_plugin
+description: Direct Postgres and Cloud SQL (through a locally launched Cloud SQL Auth Proxy) connection kinds for DBScope, plus the Postgres-only copy-table job. Native only; the web build uses dbscope_pg_proxy_plugin.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  dbscope:
+    path: ../..
+  dbscope_pg_core:
+    path: ../dbscope_pg_core
+  flutter:
+    sdk: flutter
+  # Capped like dbscope_pg_core, whose PgSession this plugin runs on.
+  postgres: '>=3.5.11 <3.6.0'
+  uuid: ^4.5.3
+  widgets:
+    path: ../widgets
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

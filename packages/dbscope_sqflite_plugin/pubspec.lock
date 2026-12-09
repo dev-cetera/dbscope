@@ -151,6 +151,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0+1"
+  dbscope_hosted_plugins:
+    dependency: transitive
+    description:
+      path: "../dbscope_hosted_plugins"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_pg_core:
     dependency: transitive
     description:
@@ -169,6 +176,27 @@ packages:
     dependency: transitive
     description:
       path: "../dbscope_portal_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_postgres_plugin:
+    dependency: transitive
+    description:
+      path: "../dbscope_postgres_plugin"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_row_cap:
+    dependency: transitive
+    description:
+      path: "../dbscope_row_cap"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dbscope_sqlite_plugin:
+    dependency: "direct main"
+    description:
+      path: "../dbscope_sqlite_plugin"
       relative: true
     source: path
     version: "0.1.0"

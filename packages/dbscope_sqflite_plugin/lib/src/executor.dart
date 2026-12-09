@@ -20,10 +20,10 @@ import 'dart:io';
 
 import 'package:app_data_explorer/app_data_explorer.dart';
 import 'package:dbscope/db/executor.dart';
-import 'package:dbscope/db/sqlite_executor.dart';
 import 'package:dbscope/db/statement_timeout.dart';
 import 'package:dbscope/query/cancel_token.dart';
 import 'package:dbscope/util/sql_parse.dart';
+import 'package:dbscope_sqlite_plugin/dbscope_sqlite_plugin.dart';
 import 'package:sqlite3/sqlite3.dart' as sq;
 
 class DeviceSqliteExecutor implements DbExecutor, StatementTimeoutCapable {
@@ -130,6 +130,9 @@ class DeviceSqliteExecutor implements DbExecutor, StatementTimeoutCapable {
   String get kind => kSqliteKind;
 
   @override
+  SqlDialect get dialect => SqlDialect.sqlite;
+
+  @override
   bool get isOpen => !_closed;
 
   @override
@@ -176,7 +179,8 @@ class DeviceSqliteExecutor implements DbExecutor, StatementTimeoutCapable {
   Future<T> withStatementTimeout<T>(
     Duration timeout,
     Future<T> Function() body,
-  ) => _inner.withStatementTimeout(timeout, body);
+  ) =>
+      _inner.withStatementTimeout(timeout, body);
 
   @override
   Future<void> setReadOnly({required bool readOnly}) => _inner.setReadOnly(readOnly: readOnly);
@@ -218,12 +222,10 @@ class DeviceSqliteExecutor implements DbExecutor, StatementTimeoutCapable {
 
   /// `total_changes()` counts every row INSERT / UPDATE / DELETE on this
   /// connection, including ones inside a `WITH … AS (DELETE …)`.
-  int _totalChanges() =>
-      (_db.select('SELECT total_changes()').first.columnAt(0) as int?) ?? 0;
+  int _totalChanges() => (_db.select('SELECT total_changes()').first.columnAt(0) as int?) ?? 0;
 
   /// Bumped by every schema change (CREATE / ALTER / DROP).
-  int _schemaVersion() =>
-      (_db.select('PRAGMA schema_version').first.columnAt(0) as int?) ?? 0;
+  int _schemaVersion() => (_db.select('PRAGMA schema_version').first.columnAt(0) as int?) ?? 0;
 
   /// Whether [sql] changed the local file, so the device needs it back.
   ///

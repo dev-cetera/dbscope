@@ -6,8 +6,9 @@
 // IS NOT DISTINCT FROM.
 // * json, xml and geometric types have no usable `=` on Postgres, so their
 // guard compares as jsonb, as text, and as the server's text of the old
-// value sent in Postgres syntax (a bare IS NOT DISTINCT FROM fails every
-// edit). test/dml_live_pg_test.dart runs these against a real server.
+// value sent in Postgres syntax, the text the driver's plugin registers in
+// DriverValueTextRegistry (a bare IS NOT DISTINCT FROM fails every edit).
+// test/dml_live_pg_test.dart runs these against a real server.
 // * Soft delete stamps CURRENT_TIMESTAMP, which Postgres and SQLite share.
 // * Identifiers go through quoteIdent — no raw interpolation of user
 // column/table names.
@@ -17,10 +18,10 @@
 
 import 'package:dbscope/catalog/pg_type.dart';
 import 'package:dbscope/db/dml.dart';
+import 'package:dbscope/db/driver_value_text.dart';
 import 'package:dbscope/db/edit_policy.dart';
-import 'package:dbscope/db/sqlite_kind.dart';
+import 'package:dbscope/db/sql_dialect.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postgres/postgres.dart' as pg;
 
 import 'support/fake_executor.dart';
 
@@ -128,12 +129,16 @@ void main() {
     });
 
     test('compares a point column as server text of the old value', () async {
+      DriverValueTextRegistry.instance.register(
+        'dml_test',
+        (value) => value is _DriverPoint ? '(1.0,2.0)' : null,
+      );
       final executor = FakeDbExecutor();
       executor.enqueueAffected(1);
       await CellEditor(executor).updateCell(
         policy: _policy(column: 'p', typeName: 'point', type: PgType.unknown),
         pkValues: {'id': 1},
-        oldValue: const pg.Point(1, 2),
+        oldValue: const _DriverPoint(),
         newValueRaw: '(3,4)',
       );
       final call = executor.calls.single;
@@ -393,7 +398,7 @@ void main() {
 
   group('SQLite and soft delete', () {
     test('SQLite uses the IS spelling of the optimistic guard', () async {
-      final executor = FakeDbExecutor(kind: kSqliteKind);
+      final executor = FakeDbExecutor(dialect: SqlDialect.sqlite);
       executor.enqueueAffected(1);
       await CellEditor(executor).updateCell(
         policy: _policy(),
@@ -406,7 +411,7 @@ void main() {
     });
 
     test('soft delete writes CURRENT_TIMESTAMP, not now()', () async {
-      final executor = FakeDbExecutor(kind: kSqliteKind);
+      final executor = FakeDbExecutor(dialect: SqlDialect.sqlite);
       executor.enqueueAffected(1);
       await CellEditor(executor).softDeleteRow(
         schema: 'main',
@@ -420,4 +425,10 @@ void main() {
       expect(sql, isNot(contains('now()')));
     });
   });
+}
+
+/// A driver's own value object, like package:postgres's `Point`, whose input
+/// text comes from the driver's [DriverValueTextRegistry] entry.
+class _DriverPoint {
+  const _DriverPoint();
 }

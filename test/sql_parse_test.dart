@@ -16,6 +16,7 @@
 // escapes, no dollar quotes, no nested comments — so none of it can hide a
 // real second statement from the check.
 
+import 'package:dbscope/db/sql_dialect.dart';
 import 'package:dbscope/util/sql_parse.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -291,7 +292,10 @@ void main() {
 
     test('anything that may write is not', () {
       expect(isPlainRead('DELETE FROM t RETURNING *', dialect: dialect), isFalse);
-      expect(isPlainRead('WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d', dialect: dialect), isFalse);
+      expect(
+        isPlainRead('WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d', dialect: dialect),
+        isFalse,
+      );
       expect(isPlainRead('SELECT * INTO copy FROM t', dialect: dialect), isFalse);
       expect(isPlainRead('EXPLAIN ANALYZE DELETE FROM t', dialect: dialect), isFalse);
       expect(isPlainRead('SET x = 1', dialect: dialect), isFalse);

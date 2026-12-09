@@ -1,5 +1,4 @@
 import '../db/executor.dart';
-import '../db/sqlite_kind.dart';
 import '../meta/access_policy.dart';
 import '../meta/masked_value.dart';
 import '../meta/meta_cache.dart';
@@ -136,7 +135,7 @@ class SchemaCatalog {
   final DbExecutor conn;
   final bool _applyPolicy;
 
-  bool get _isSqlite => conn.kind == kSqliteKind;
+  bool get _isSqlite => conn.dialect == SqlDialect.sqlite;
 
   AccessPolicy get _policy =>
       _applyPolicy ? MetadataCache.instance.policyForExecutor(conn) : AccessPolicy.unrestricted;

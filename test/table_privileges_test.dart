@@ -17,7 +17,7 @@ import 'package:dbscope/catalog/pg_type.dart';
 import 'package:dbscope/catalog/schema_catalog.dart';
 import 'package:dbscope/catalog/table_privileges.dart';
 import 'package:dbscope/db/edit_policies.dart';
-import 'package:dbscope/db/sqlite_kind.dart';
+import 'package:dbscope/db/sql_dialect.dart';
 import 'package:dbscope/db/write_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,7 +63,7 @@ const _columns = [
 void main() {
   group('catalog', () {
     test('lists only tables the login can SELECT', () async {
-      final executor = FakeDbExecutor(kind: 'postgres');
+      final executor = FakeDbExecutor();
       await SchemaCatalog(executor).listTables('public');
       expect(
         executor.calls.single.sql,
@@ -72,7 +72,7 @@ void main() {
     });
 
     test('reads the four privileges for the quoted relation', () async {
-      final executor = FakeDbExecutor(kind: 'postgres')..enqueueRow([true, false, true, false]);
+      final executor = FakeDbExecutor()..enqueueRow([true, false, true, false]);
       final privileges = await SchemaCatalog(executor).tablePrivileges('Sales', 'order items');
       expect(executor.calls.single.named, {'relation': '"Sales"."order items"'});
       expect(privileges.select, isTrue);
@@ -82,7 +82,7 @@ void main() {
     });
 
     test('SQLite reports every privilege without a query', () async {
-      final executor = FakeDbExecutor(kind: kSqliteKind);
+      final executor = FakeDbExecutor(dialect: SqlDialect.sqlite);
       final privileges = await SchemaCatalog(executor).tablePrivileges('main', 'items');
       expect(executor.calls, isEmpty);
       expect(privileges.update && privileges.insert && privileges.delete, isTrue);

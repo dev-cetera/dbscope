@@ -50,6 +50,23 @@ abstract class JobHandler {
   Future<Map<String, Object?>> run(JobContext jobContext);
 }
 
+/// Process-wide registry of job handlers, filled by plugins through
+/// `host.jobs` (the Postgres plugin registers `copy_table`). `JobService`
+/// looks a submitted job's handler up here.
+class JobHandlerRegistry {
+  JobHandlerRegistry._();
+  static final instance = JobHandlerRegistry._();
+
+  final Map<String, JobHandler> _byKind = {};
+
+  /// Registering a second handler for the same kind replaces the first.
+  void register(JobHandler handler) {
+    _byKind[handler.kind] = handler;
+  }
+
+  JobHandler? lookup(String kind) => _byKind[kind];
+}
+
 class JobContext {
   JobContext({
     required this.record,

@@ -15,8 +15,8 @@ import 'dart:io';
 import 'package:dbscope/catalog/pg_type.dart';
 import 'package:dbscope/db/dml.dart';
 import 'package:dbscope/db/edit_policy.dart';
-import 'package:dbscope/db/postgres_executor.dart';
-import 'package:dbscope/db/postgres_plugin.dart';
+import 'package:dbscope/plugins/dbscope_plugin.dart';
+import 'package:dbscope_postgres_plugin/dbscope_postgres_plugin.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _env(String name, String fallback) => Platform.environment[name] ?? fallback;
@@ -43,6 +43,9 @@ void main() {
     late PostgresExecutor executor;
 
     setUpAll(() async {
+      // The geometric guard sends the driver's geometric values as Postgres
+      // text, which the Postgres plugin registers.
+      DbscopePluginRegistry.instance.register(PostgresPlugin());
       executor = PostgresExecutor(
         await PostgresKindPlugin.openConnection(
           host: _env('PGHOST', 'localhost'),
@@ -64,7 +67,10 @@ void main() {
     tearDownAll(() => executor.close());
 
     Future<Object?> read(String column) async =>
-        (await executor.execute('SELECT $column FROM dbscope_dml_live WHERE id = 1')).rows.first.first;
+        (await executor.execute('SELECT $column FROM dbscope_dml_live WHERE id = 1'))
+            .rows
+            .first
+            .first;
 
     test('a json cell edit matches the value read back and saves', () async {
       final result = await CellEditor(executor).updateCell(

@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,9 +7,8 @@ import '../ai/settings_dialog.dart';
 import '../catalog/dbml_export_flow.dart';
 import '../connection/connection_link_flow.dart';
 import '../connection/connection_picker.dart';
-import '../connection/profile.dart';
 import '../connection/registry.dart';
-import '../db/sqlite_kind.dart';
+import '../db/plugin.dart';
 import '../linked/linked_tab.dart';
 import '../navigator/navigator_tab.dart';
 import '../schema/schema_tab.dart';
@@ -208,14 +206,13 @@ class _MenuActions {
             label: 'Export connection link…',
             onSelected: () => _exportConnection(context),
           ),
-          MenuItemSpec(
-            label: 'Open .db file…',
-            shortcut: const SingleActivator(
-              LogicalKeyboardKey.keyO,
-              meta: true,
+          for (final fileKind
+              in ConnectionKindRegistry.instance.all.whereType<LocalFileConnectionKind>())
+            MenuItemSpec(
+              label: fileKind.openFileMenuLabel,
+              shortcut: fileKind.openFileShortcut,
+              onSelected: () => _openLocalFile(context, fileKind),
             ),
-            onSelected: () => _openSqliteFile(context),
-          ),
           MenuItemSpec(
             label: 'Export schema as DBML…',
             onSelected: () => DbmlExportFlow.run(context),
@@ -543,33 +540,13 @@ Future<void> _exportConnection(BuildContext context) async {
   await ConnectionLinkFlow.exportProfile(context, profile);
 }
 
-/// Pick a SQLite file and connect to it directly. The resulting profile
-/// is persisted (so it shows up in the connection list), with a name
-/// derived from the file name; the user can rename or delete it later.
-Future<void> _openSqliteFile(BuildContext context) async {
-  final picked = await openFile(
-    acceptedTypeGroups: const [
-      XTypeGroup(
-        label: 'SQLite',
-        extensions: ['db', 'sqlite', 'sqlite3', 'db3'],
-      ),
-      XTypeGroup(label: 'All files'),
-    ],
-  );
-  if (picked == null) return;
+/// Ask [fileKind] for a file and connect to it. The resulting profile is
+/// persisted (so it shows up in the connection list); the user can rename
+/// or delete it later.
+Future<void> _openLocalFile(BuildContext context, LocalFileConnectionKind fileKind) async {
+  final profile = await fileKind.pickFileProfile(context);
+  if (profile == null) return;
   if (!context.mounted) return;
-  final path = picked.path;
-  final sep = path.contains(r'\') ? r'\' : '/';
-  final base = path.split(sep).last;
-  final dot = base.lastIndexOf('.');
-  final stem = dot <= 0 ? base : base.substring(0, dot);
-  final profile = ConnectionProfile(
-    kind: kSqliteKind,
-    name: stem,
-    database: stem,
-    readOnly: false,
-    extra: {'path': path},
-  );
   await ConnectionRegistry.instance.connectProfile(profile, context: context);
   AppState.instance.notifyChange();
 }

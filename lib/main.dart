@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'app.dart';
 import 'code/code_editor_payload.dart';
 import 'code/code_editor_subwindow.dart';
-import 'connection/cli_auto_connect.dart';
+import 'connection/auto_connect.dart';
 import 'connection/registry.dart';
 import 'firebase_options.dart';
 import 'meta/meta_plugin.dart';
@@ -32,6 +32,7 @@ import 'shell/ui_prefs.dart';
 import 'shell/welcome_dialog.dart';
 import 'update/update_service.dart';
 import 'util/error_reporting.dart';
+import 'util/portable_io.dart';
 import 'util/shell_env.dart';
 
 // Entrypoint for both the host (first) window and any subwindows spawned
@@ -155,10 +156,10 @@ Future<void> main(List<String> args) async {
   // persisted session.
   AppState.instance.enableTabPersistence();
   AppState.instance.restorePersistedTabs();
-  // A command-line launch (`backend/scripts/dbscope/start_dbscope.sh` in
-  // compledo) sets DBSCOPE_AUTO_* to say which database to open — that
+  // A command-line launch (a project's start script) sets DBSCOPE_AUTO_* to
+  // say which database to open — that
   // wins over whatever connection was last open in the GUI.
-  final cliProfile = autoConnectProfileFromEnv();
+  final cliProfile = AutoConnectRegistry.instance.profileFromEnvironment(processEnvironment());
   if (cliProfile != null) {
     // Don't await, for the same reason as the branch below.
     unawaited(ConnectionRegistry.instance.connectProfile(cliProfile));

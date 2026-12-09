@@ -22,14 +22,18 @@ dependencies:
   #   path: packages/dbscope_doom_plugin
   dbscope_hosted_plugins:
     path: packages/dbscope_hosted_plugins
-  dbscope_pg_core:
-    path: packages/dbscope_pg_core
   dbscope_pg_proxy_plugin:
     path: packages/dbscope_pg_proxy_plugin
   dbscope_portal_plugin:
     path: packages/dbscope_portal_plugin
+  dbscope_postgres_plugin:
+    path: packages/dbscope_postgres_plugin
+  dbscope_row_cap:
+    path: packages/dbscope_row_cap
   dbscope_sqflite_plugin:
     path: packages/dbscope_sqflite_plugin
+  dbscope_sqlite_plugin:
+    path: packages/dbscope_sqlite_plugin
   dbscope_vscode_dark_plugin:
     path: packages/dbscope_vscode_dark_plugin
   # Warcraft theme wired out — package kept under packages/dbscope_warcraft_plugin.
@@ -49,12 +53,9 @@ dependencies:
   http: ^1.2.2
   markdown: ^7.3.0
   path_provider: ^2.1.5
-  postgres: ^3.5.11
   schema_viewer:
     path: packages/schema_viewer
   shared_preferences: ^2.3.0
-  sqlite3: ^2.4.6
-  sqlite3_flutter_libs: ^0.5.27
   url_launcher: ^6.3.1
   uuid: ^4.5.3
   widgets:

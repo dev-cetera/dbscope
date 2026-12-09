@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as developer;
 
+import 'package:dbscope_row_cap/dbscope_row_cap.dart';
 import 'package:postgres/postgres.dart' as pg;
 // The driver's on-demand cancel is only on the implementation class. It sends
 // the protocol's CancelRequest, so it needs no second login and works through
@@ -19,28 +20,6 @@ import 'package:postgres/src/v3/connection.dart' show PgConnectionImplementation
 /// between two statements, does nothing, so it is sent again until the
 /// statement ends.
 const _kCancelRetryInterval = Duration(seconds: 1);
-
-/// How a [RowCap] is enforced. The choice depends on what the statement does,
-/// which the caller knows.
-enum RowCapMode {
-  /// Read every row and drop those past the limit. For a statement that has to
-  /// run to the end, such as a write with `RETURNING`. The server still sends
-  /// everything: a large result takes as long as it takes, and while it arrives
-  /// the isolate has little time for anything else.
-  readAndDrop,
-
-  /// A plain read: the server stops producing rows at the limit.
-  stopAtLimit,
-}
-
-/// A limit on the rows one statement may return. The backend stops keeping
-/// rows at the limit, so a huge result can't exhaust memory.
-class RowCap {
-  const RowCap(this.maxRows, {required this.mode});
-
-  final int maxRows;
-  final RowCapMode mode;
-}
 
 /// What one statement produced.
 class PgRun {

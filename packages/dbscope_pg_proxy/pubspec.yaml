@@ -9,6 +9,8 @@ environment:
 dependencies:
   dbscope_pg_core:
     path: ../dbscope_pg_core
+  dbscope_row_cap:
+    path: ../dbscope_row_cap
   postgres: ^3.5.11
 
 dev_dependencies:

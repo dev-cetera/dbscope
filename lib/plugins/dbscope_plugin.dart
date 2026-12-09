@@ -1,6 +1,10 @@
 import 'package:ai_broker/ai_broker.dart' show AiBrokerRegistry;
 
+import '../connection/auto_connect.dart';
+import '../db/driver_value_text.dart';
 import '../db/plugin.dart';
+import '../grid/result_export.dart';
+import '../server/jobs/job.dart';
 import '../shell/app_overlay_registry.dart';
 import '../shell/menu_spec.dart';
 import '../shell/sidebar_table_actions.dart';
@@ -18,6 +22,10 @@ abstract class DbscopeHost {
   SidebarTableActionRegistry get sidebarActions;
   AiBrokerRegistry get aiBrokers;
   AppOverlayRegistry get overlays;
+  JobHandlerRegistry get jobs;
+  DriverValueTextRegistry get driverValueTexts;
+  ResultExportRegistry get resultExports;
+  AutoConnectRegistry get autoConnect;
 }
 
 /// Single entry point implemented by every plugin in the workspace.
@@ -59,6 +67,14 @@ class _DefaultHost implements DbscopeHost {
   AiBrokerRegistry get aiBrokers => AiBrokerRegistry.instance;
   @override
   AppOverlayRegistry get overlays => AppOverlayRegistry.instance;
+  @override
+  JobHandlerRegistry get jobs => JobHandlerRegistry.instance;
+  @override
+  DriverValueTextRegistry get driverValueTexts => DriverValueTextRegistry.instance;
+  @override
+  ResultExportRegistry get resultExports => ResultExportRegistry.instance;
+  @override
+  AutoConnectRegistry get autoConnect => AutoConnectRegistry.instance;
 }
 
 /// Aggregating registry. main.dart calls

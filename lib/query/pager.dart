@@ -1,6 +1,5 @@
 import '../catalog/schema_catalog.dart';
 import '../db/executor.dart';
-import '../db/sqlite_kind.dart';
 import '../meta/masked_value.dart';
 import '../util/sql_quote.dart';
 import 'cancel_token.dart';
@@ -9,10 +8,31 @@ import 'cancel_token.dart';
 /// xml, point, a custom type) would make ORDER BY fail, so it can't be a
 /// tiebreaker.
 const _kSortableTypeNames = {
-  'bool', 'int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'money', 'oid',
-  'text', 'varchar', 'bpchar', 'char', 'name', 'uuid', 'bytea',
-  'date', 'time', 'timetz', 'timestamp', 'timestamptz', 'interval',
-  'inet', 'cidr', 'macaddr',
+  'bool',
+  'int2',
+  'int4',
+  'int8',
+  'float4',
+  'float8',
+  'numeric',
+  'money',
+  'oid',
+  'text',
+  'varchar',
+  'bpchar',
+  'char',
+  'name',
+  'uuid',
+  'bytea',
+  'date',
+  'time',
+  'timetz',
+  'timestamp',
+  'timestamptz',
+  'interval',
+  'inet',
+  'cidr',
+  'macaddr',
 };
 
 class Page {
@@ -119,7 +139,9 @@ class KeysetPager {
   Future<Page> _fetchOne({CancelToken? cancelToken}) async {
     _started = true;
     final qualified = quoteQualified(schema, table);
-    final colsSql = pkColumns.isEmpty && !(explicitColumns && columns.isNotEmpty) ? '*' : _selectList;
+    final colsSql = pkColumns.isEmpty && !(explicitColumns && columns.isNotEmpty)
+        ? '*'
+        : _selectList;
     final orderColumns = <String>[
       if (sortColumn != null) quoteIdent(sortColumn!),
       for (final primaryKey in pkColumns) quoteIdent(primaryKey),
@@ -152,7 +174,8 @@ class KeysetPager {
     // No primary key means no cursor to seek by, so a table without one
     // pages by OFFSET: slower deep in the table, but every row is reachable.
     final offsetClause = pkColumns.isEmpty && _fetchedRows > 0 ? ' OFFSET $_fetchedRows' : '';
-    final sql = 'SELECT $colsSql FROM $qualified$whereClause$orderClause LIMIT $pageSize$offsetClause';
+    final sql =
+        'SELECT $colsSql FROM $qualified$whereClause$orderClause LIMIT $pageSize$offsetClause';
     final result = params.isEmpty
         ? await conn.execute(sql, cancelToken: cancelToken)
         : await conn.execute(sql, positional: params, cancelToken: cancelToken);
@@ -197,7 +220,7 @@ class KeysetPager {
   /// opening a huge table into a full scan per page.
   Iterable<String> get _offsetTiebreakers {
     if (pkColumns.isNotEmpty || sortColumn == null) return const [];
-    final sortable = conn.kind == kSqliteKind
+    final sortable = conn.dialect == SqlDialect.sqlite
         ? columns
         : columns.where((column) => _kSortableTypeNames.contains(column.typeName));
     return [
@@ -209,8 +232,7 @@ class KeysetPager {
   /// Where NULLs of the sort column fall in this backend's default order
   /// (the ORDER BY carries no NULLS FIRST/LAST, so an index still serves
   /// it): Postgres sorts NULL as the largest value, SQLite as the smallest.
-  bool get _nullsFirst =>
-      conn.kind == kSqliteKind ? !descending : descending;
+  bool get _nullsFirst => conn.dialect == SqlDialect.sqlite ? !descending : descending;
 
   /// The keyset cursor: rows strictly after the last one fetched. Appends
   /// its values to [params].

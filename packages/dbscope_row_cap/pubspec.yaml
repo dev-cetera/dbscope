@@ -1,0 +1,7 @@
+name: dbscope_row_cap
+description: The row limit every dbscope database executor honours. Pure Dart with no dependencies, so the app's executor contract, dbscope_pg_core and the web proxy share one definition.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5

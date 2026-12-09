@@ -1,5 +1,4 @@
 import '../db/executor.dart';
-import '../db/sqlite_kind.dart';
 import '../meta/meta_cache.dart';
 import '../meta/meta_index.dart';
 import 'schema_catalog.dart';
@@ -190,7 +189,7 @@ class DbmlExporter {
     }
   }
 
-  bool get _isSqlite => conn.kind == kSqliteKind;
+  bool get _isSqlite => conn.dialect == SqlDialect.sqlite;
 
   String _dbmlType(ColumnInfo column) {
     final name = column.typeName.trim();

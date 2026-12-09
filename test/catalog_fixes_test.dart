@@ -15,31 +15,36 @@ import 'dart:io';
 
 import 'package:dbscope/catalog/schema_catalog.dart';
 import 'package:dbscope/connection/profile.dart';
-import 'package:dbscope/db/sqlite_executor.dart';
+import 'package:dbscope/db/executor.dart';
 import 'package:dbscope/meta/meta_cache.dart';
 import 'package:dbscope/meta/meta_settings.dart';
 import 'package:dbscope/navigator/latest_request.dart';
 import 'package:dbscope/query/runner.dart';
+import 'package:dbscope_sqlite_plugin/dbscope_sqlite_plugin.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' as sq;
 
 import 'support/fake_executor.dart';
 
 void main() {
-  late sq.Database db;
-  late SqliteExecutor executor;
+  late DbExecutor executor;
 
-  setUp(() {
-    db = sq.sqlite3.openInMemory();
-    executor = SqliteExecutor(db);
+  setUp(() async {
+    final dir = Directory.systemTemp.createTempSync('dbscope_catalog_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/catalog.db';
+    File(path).createSync();
+    final opened = await const SqliteKindPlugin().open(
+      ConnectionProfile(kind: kSqliteKind, name: 'catalog', extra: {'path': path}),
+    );
+    executor = opened.executor;
   });
   tearDown(() => executor.close());
 
   group('SQLite catalog', () {
     test('lists tables that merely start with sqlite, hides sqlite_ ones', () async {
-      db.execute('CREATE TABLE sqlite3_meta (id INTEGER)');
-      db.execute('CREATE TABLE sqlitex (id INTEGER)');
-      db.execute('CREATE TABLE seq_user (id INTEGER PRIMARY KEY AUTOINCREMENT)');
+      await executor.execute('CREATE TABLE sqlite3_meta (id INTEGER)');
+      await executor.execute('CREATE TABLE sqlitex (id INTEGER)');
+      await executor.execute('CREATE TABLE seq_user (id INTEGER PRIMARY KEY AUTOINCREMENT)');
       final tables = await SchemaCatalog(executor).listTables('main');
       final names = tables.map((table) => table.name).toSet();
       expect(names, containsAll(['sqlite3_meta', 'sqlitex', 'seq_user']));
@@ -47,11 +52,11 @@ void main() {
     });
 
     test('INTEGER PRIMARY KEY is identity; other keys are not', () async {
-      db.execute('CREATE TABLE a (id INTEGER PRIMARY KEY, n TEXT)');
-      db.execute('CREATE TABLE b (id TEXT PRIMARY KEY, n TEXT)');
-      db.execute('CREATE TABLE c (x INTEGER, y INTEGER, PRIMARY KEY (x, y))');
-      db.execute('CREATE TABLE d (id INT PRIMARY KEY)');
-      db.execute('CREATE TABLE e (id INTEGER PRIMARY KEY) WITHOUT ROWID');
+      await executor.execute('CREATE TABLE a (id INTEGER PRIMARY KEY, n TEXT)');
+      await executor.execute('CREATE TABLE b (id TEXT PRIMARY KEY, n TEXT)');
+      await executor.execute('CREATE TABLE c (x INTEGER, y INTEGER, PRIMARY KEY (x, y))');
+      await executor.execute('CREATE TABLE d (id INT PRIMARY KEY)');
+      await executor.execute('CREATE TABLE e (id INTEGER PRIMARY KEY) WITHOUT ROWID');
       final catalog = SchemaCatalog(executor);
       Future<Set<String>> identities(String table) async => {
         for (final column in await catalog.listColumns('main', table))
@@ -65,9 +70,9 @@ void main() {
     });
 
     test('a partial index does not make its column indexed', () async {
-      db.execute('CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b TEXT, c TEXT)');
-      db.execute('CREATE INDEX t_a ON t (a)');
-      db.execute('CREATE INDEX t_b_live ON t (b) WHERE c IS NULL');
+      await executor.execute('CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b TEXT, c TEXT)');
+      await executor.execute('CREATE INDEX t_a ON t (a)');
+      await executor.execute('CREATE INDEX t_b_live ON t (b) WHERE c IS NULL');
       expect(await SchemaCatalog(executor).indexedColumns('main', 't'), {'a'});
     });
   });
@@ -118,10 +123,12 @@ void main() {
     });
 
     test('TableLoader still filters by a column the viewer cannot see', () async {
-      db.execute(
+      await executor.execute(
         'CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, account_id INTEGER)',
       );
-      db.execute("INSERT INTO items (name, account_id) VALUES ('mine', 1), ('theirs', 2)");
+      await executor.execute(
+        "INSERT INTO items (name, account_id) VALUES ('mine', 1), ('theirs', 2)",
+      );
       final dir = Directory.systemTemp.createTempSync('dbscope_meta_');
       addTearDown(() => dir.deleteSync(recursive: true));
       final sidecar = File('${dir.path}/meta.yaml')
@@ -155,7 +162,9 @@ grants:
         profile: profile,
       );
       expect(loaded.tenantFilterApplied, isTrue);
-      final names = loaded.firstRows.map((row) => row[loaded.columns.indexWhere((c) => c.name == 'name')]);
+      final names = loaded.firstRows.map(
+        (row) => row[loaded.columns.indexWhere((c) => c.name == 'name')],
+      );
       expect(names, ['mine']);
     });
   });

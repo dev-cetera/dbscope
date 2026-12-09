@@ -18,13 +18,11 @@ import 'dart:io';
 import 'package:dbscope/catalog/schema_catalog.dart';
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/db/executor.dart';
-import 'package:dbscope/db/postgres_executor.dart';
-import 'package:dbscope/db/postgres_plugin.dart';
 import 'package:dbscope/query/cancel_token.dart';
 import 'package:dbscope/query/pager.dart';
 import 'package:dbscope/query/runner.dart';
-import 'package:dbscope/server/jobs/copy_table_job.dart';
 import 'package:dbscope_pg_proxy_plugin/src/executor.dart';
+import 'package:dbscope_postgres_plugin/dbscope_postgres_plugin.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _env(String name, String fallback) => Platform.environment[name] ?? fallback;
@@ -209,7 +207,9 @@ void _sharedContract(DbExecutor Function() executor) {
       expect(result.truncated, isTrue);
       expect(result.data.rows, hasLength(QueryRunner.maxRows));
       await executor().execute("SELECT set_config('dbscope.live_probe', 'x', true)");
-      final stillOpen = await executor().execute("SELECT current_setting('dbscope.live_probe', true)");
+      final stillOpen = await executor().execute(
+        "SELECT current_setting('dbscope.live_probe', true)",
+      );
       expect(stillOpen.rows.first.first, 'x');
     } finally {
       await executor().execute('ROLLBACK');
@@ -304,7 +304,8 @@ void main() {
         );
         // A later UPDATE moves rows, which is what makes ties shuffle.
         await live.execute('UPDATE dbscope_tie_live SET n = n WHERE n % 3 = 0');
-        final columns = await SchemaCatalog.unfiltered(live).listColumns('public', 'dbscope_tie_live');
+        final columns = await SchemaCatalog.unfiltered(live)
+            .listColumns('public', 'dbscope_tie_live');
         final pager = KeysetPager(
           conn: live,
           schema: 'public',
@@ -337,7 +338,8 @@ void main() {
           password: _env('PGPASSWORD', ''),
         ),
       );
-      const table = '(id int GENERATED ALWAYS AS IDENTITY, v int, g int GENERATED ALWAYS AS (v * 2) STORED)';
+      const table =
+          '(id int GENERATED ALWAYS AS IDENTITY, v int, g int GENERATED ALWAYS AS (v * 2) STORED)';
       await live.execute('DROP TABLE IF EXISTS dbscope_copy_src, dbscope_copy_dst');
       await live.execute('CREATE TABLE dbscope_copy_src $table');
       await live.execute('CREATE TABLE dbscope_copy_dst $table');
@@ -374,7 +376,8 @@ void main() {
         await live.execute('CREATE INDEX ON dbscope_idx_live (k) INCLUDE (payload)');
         await live.execute('CREATE INDEX ON dbscope_idx_live (part) WHERE part > 0');
         await live.execute('CREATE INDEX ON dbscope_idx_live (whole)');
-        final indexed = await SchemaCatalog.unfiltered(live).indexedColumns('public', 'dbscope_idx_live');
+        final indexed = await SchemaCatalog.unfiltered(live)
+            .indexedColumns('public', 'dbscope_idx_live');
         expect(indexed, containsAll(<String>['k', 'whole']));
         expect(indexed, isNot(contains('payload')));
         expect(indexed, isNot(contains('part')));
@@ -398,7 +401,8 @@ void main() {
     test('clients vanishing mid-statement do not take the proxy down', () async {
       for (var round = 0; round < 36; round++) {
         await Future.wait([
-          for (var variant = 0; variant < 12; variant++) _dropClient(Uri.parse(proxyUrl!), variant + round),
+          for (var variant = 0; variant < 12; variant++)
+            _dropClient(Uri.parse(proxyUrl!), variant + round),
         ]);
       }
       // A dead proxy refuses this.
@@ -443,7 +447,17 @@ Future<void> _dropClient(Uri proxy, int variant) async {
   void send(Map<String, Object?> message) {
     final payload = utf8.encode(jsonEncode(message));
     // Final text frame, masked as a client must, with a zero mask for brevity.
-    socket.add([0x81, 0x80 | 126, payload.length >> 8, payload.length & 0xff, 0, 0, 0, 0, ...payload]);
+    socket.add([
+      0x81,
+      0x80 | 126,
+      payload.length >> 8,
+      payload.length & 0xff,
+      0,
+      0,
+      0,
+      0,
+      ...payload,
+    ]);
   }
 
   send({
@@ -468,7 +482,11 @@ Future<void> _dropClient(Uri proxy, int variant) async {
       reading.pause();
     case 2:
       for (var i = 0; i < 5; i++) {
-        send({'type': 'execute', 'id': 'q$i', 'sql': 'SELECT pg_sleep(0.2), generate_series(1, 20000)'});
+        send({
+          'type': 'execute',
+          'id': 'q$i',
+          'sql': 'SELECT pg_sleep(0.2), generate_series(1, 20000)',
+        });
       }
       send({'type': 'cancel', 'id': 'q0'});
       reading.pause();

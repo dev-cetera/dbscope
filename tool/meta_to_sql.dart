@@ -19,7 +19,6 @@
 import 'dart:io';
 
 import 'package:dbscope/db/executor.dart';
-import 'package:dbscope/db/sqlite_kind.dart';
 import 'package:dbscope/meta/action_binding.dart';
 import 'package:dbscope/meta/meta_index.dart';
 import 'package:dbscope/meta/meta_models.dart';
@@ -32,12 +31,13 @@ import 'package:dbscope/util/sql_quote.dart';
 /// Records statements instead of running them, inlining parameters as
 /// literals (quoteLiteral) so the output is plain SQL for psql/sqlite3.
 class _SqlRecorder implements DbExecutor {
-  _SqlRecorder({required this.sqlite});
-  final bool sqlite;
+  _SqlRecorder({required this.dialect});
+  @override
+  final SqlDialect dialect;
   final List<String> statements = [];
 
   @override
-  String get kind => sqlite ? kSqliteKind : 'postgres';
+  String get kind => 'sql_recorder';
 
   @override
   bool get isOpen => true;
@@ -129,7 +129,7 @@ Future<void> main(List<String> args) async {
     tablesMode: MetaTablesMode.custom,
     customName: sqlite ? prefix : schema,
   );
-  final recorder = _SqlRecorder(sqlite: sqlite);
+  final recorder = _SqlRecorder(dialect: sqlite ? SqlDialect.sqlite : SqlDialect.postgres);
   final writer = MetaWriter(recorder, settings);
   final names = MetaTableNames.forExecutor(recorder, settings);
 

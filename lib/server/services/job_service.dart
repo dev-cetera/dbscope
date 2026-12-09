@@ -16,13 +16,8 @@ class JobService {
   JobService({required this._connections, required this._bus});
   final ConnectionService _connections;
   final BusService _bus;
-  final Map<String, JobHandler> _handlers = {};
   final Map<String, JobRecord> _jobs = {};
   final Map<String, JobContext> _contexts = {};
-
-  void registerHandler(JobHandler handler) {
-    _handlers[handler.kind] = handler;
-  }
 
   void register(Server server) {
     server.onRequest('job.submit', _submit);
@@ -52,7 +47,7 @@ class JobService {
     _ensureMap(params);
     final paramsMap = params! as Map<String, Object?>;
     final spec = JobSpec.fromJson(paramsMap);
-    final handler = _handlers[spec.kind];
+    final handler = JobHandlerRegistry.instance.lookup(spec.kind);
     if (handler == null) {
       throw RpcError('unknown_job', 'no handler for ${spec.kind}');
     }

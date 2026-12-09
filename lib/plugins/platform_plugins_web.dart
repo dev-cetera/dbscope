@@ -1,6 +1,6 @@
-// Bundle of connection-kind plugins shipped on web. Postgres and local
-// SQLite need native code that doesn't exist in a browser, so they're
-// absent here by design. Pg-proxy is always available (real Postgres
+// Bundle of connection-kind plugins shipped on web. Direct Postgres and
+// local SQLite need native code that doesn't exist in a browser, so their
+// plugins are absent here by design. Pg-proxy is always available (real Postgres
 // via the WebSocket bridge).
 
 import 'package:dbscope_pg_proxy_plugin/dbscope_pg_proxy_plugin.dart';

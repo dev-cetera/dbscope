@@ -10,6 +10,7 @@ import '../connection/registry.dart';
 import '../db/executor.dart';
 import '../grid/data_grid.dart';
 import '../grid/export.dart';
+import '../grid/result_export.dart';
 import '../inspector/grid_with_inspector.dart';
 import '../inspector/result_inspector_panel.dart';
 import '../meta/meta_cache.dart';
@@ -20,8 +21,6 @@ import '../query/runner.dart';
 import '../query/sql_editor.dart';
 import '../shell/app_state.dart';
 import '../util/pg_errors.dart';
-
-enum _ExportFormat { sql, csv, json, sqlite }
 
 /// How many recent queries the history rail lists.
 const _kMaxRailHistoryEntries = 100;
@@ -271,7 +270,8 @@ class _QueryTabViewState extends State<QueryTabView> {
     setState(() => _saved = list);
   }
 
-  Future<void> _export(_ExportFormat format) async {
+  /// Runs [save], one of the export buttons, once the role allows exports.
+  Future<void> _export(Future<String?> Function() save) async {
     final executor = _executor();
     if (executor != null &&
         !MetadataCache.instance.policyForExecutor(executor).can(Capability.export)) {
@@ -279,14 +279,7 @@ class _QueryTabViewState extends State<QueryTabView> {
       return;
     }
     try {
-      final path = switch (format) {
-        _ExportFormat.sql => await ResultExporter.exportSqlText(widget.tab.sql),
-        _ExportFormat.csv => await ResultExporter.exportCsv(widget.tab.data!),
-        _ExportFormat.json => await ResultExporter.exportJson(widget.tab.data!),
-        _ExportFormat.sqlite => await ResultExporter.exportSqlite(
-          widget.tab.data!,
-        ),
-      };
+      final path = await save();
       if (!mounted) return;
       if (path != null) showToast(context, 'Saved to $path');
     } catch (e) {
@@ -345,7 +338,9 @@ class _QueryTabViewState extends State<QueryTabView> {
               IconButton(
                 tooltip: 'Download .sql',
                 icon: const Icon(Icons.file_download_outlined, size: 18.0),
-                onPressed: tab.sql.trim().isEmpty ? null : () => _export(_ExportFormat.sql),
+                onPressed: tab.sql.trim().isEmpty
+                    ? null
+                    : () => _export(() => ResultExporter.exportSqlText(widget.tab.sql)),
               ),
               if (hasResultData) ...[
                 TextButton.icon(
@@ -354,7 +349,7 @@ class _QueryTabViewState extends State<QueryTabView> {
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => _export(_ExportFormat.csv),
+                  onPressed: () => _export(() => ResultExporter.exportCsv(widget.tab.data!)),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.data_object, size: 14.0),
@@ -362,16 +357,16 @@ class _QueryTabViewState extends State<QueryTabView> {
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => _export(_ExportFormat.json),
+                  onPressed: () => _export(() => ResultExporter.exportJson(widget.tab.data!)),
                 ),
-                if (ResultExporter.supportsSqliteExport)
+                for (final export in ResultExportRegistry.instance.all)
                   TextButton.icon(
-                    icon: const Icon(Icons.storage, size: 14.0),
-                    label: const Text('.db'),
+                    icon: Icon(export.icon, size: 14.0),
+                    label: Text(export.label),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
-                    onPressed: () => _export(_ExportFormat.sqlite),
+                    onPressed: () => _export(() => export.save(widget.tab.data!)),
                   ),
               ],
               FilledButton.icon(

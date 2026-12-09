@@ -13,7 +13,6 @@ import '../catalog/schema_catalog.dart';
 import '../db/executor.dart';
 import '../meta/meta_cache.dart';
 import '../meta/meta_models.dart';
-import '../meta/meta_sources.dart';
 import '../meta/selector.dart';
 import '../util/sql_parse.dart';
 import 'ai_key_resolver.dart';
@@ -79,7 +78,7 @@ class SqlAssistant {
     final model = settings.model ?? await _autoPickModel(provider, apiKey);
 
     final schema = await buildSchemaContext();
-    final system = _systemPrompt(conn.kind) + _metadataNotes();
+    final system = _systemPrompt(conn.dialect) + _metadataNotes();
     final focus = (focusSchema != null && focusTable != null)
         ? '\n\nFocus table: "$focusSchema"."$focusTable". The user is '
               'currently looking at this table. Prefer to answer against it '
@@ -97,7 +96,7 @@ class SqlAssistant {
     // ambiguous, so show the question rather than failing on "empty SQL".
     final question = clarifyingQuestion(cleaned);
     if (question != null) throw AssistantException(question);
-    enforceReadOnly(cleaned, dialect: sqlDialectOf(conn));
+    enforceReadOnly(cleaned, dialect: conn.dialect);
     return cleaned;
   }
 
@@ -205,12 +204,12 @@ class SqlAssistant {
     return buffer.toString();
   }
 
-  String _systemPrompt(String kind) {
-    final dialect = switch (kind) {
-      'sqlite' => 'SQLite',
-      _ => 'PostgreSQL',
+  String _systemPrompt(SqlDialect dialect) {
+    final dialectName = switch (dialect) {
+      SqlDialect.sqlite => 'SQLite',
+      SqlDialect.postgres => 'PostgreSQL',
     };
-    return 'You translate plain-English questions into a single $dialect '
+    return 'You translate plain-English questions into a single $dialectName '
         'query. Hard rules:\n'
         ' 1. Reply with raw SQL only. No prose, no markdown fences, no '
         'leading comments.\n'
@@ -253,8 +252,10 @@ class SqlAssistant {
 
 /// The question in a reply that is only `-- CLARIFY: <question>`, or null. A
 /// reply with SQL after the marker is a query.
-String? clarifyingQuestion(String reply) =>
-    RegExp(r'^--\s*CLARIFY:\s*(.+)$', caseSensitive: false).firstMatch(reply.trim())?.group(1)?.trim();
+String? clarifyingQuestion(String reply) => RegExp(
+  r'^--\s*CLARIFY:\s*(.+)$',
+  caseSensitive: false,
+).firstMatch(reply.trim())?.group(1)?.trim();
 
 /// Lexical gate. Public so tests / callers can verify directly. Throws
 /// [AssistantException] when the SQL is not a single read-only statement.

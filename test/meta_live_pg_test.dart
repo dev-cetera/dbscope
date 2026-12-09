@@ -19,8 +19,6 @@ import 'dart:io';
 
 import 'package:dbscope/catalog/schema_catalog.dart';
 import 'package:dbscope/connection/profile.dart';
-import 'package:dbscope/db/postgres_executor.dart';
-import 'package:dbscope/db/postgres_plugin.dart';
 import 'package:dbscope/meta/action_binding.dart';
 import 'package:dbscope/meta/charts/chart_data.dart';
 import 'package:dbscope/meta/meta_cache.dart';
@@ -29,6 +27,7 @@ import 'package:dbscope/meta/meta_settings.dart';
 import 'package:dbscope/meta/meta_sources.dart';
 import 'package:dbscope/meta/native_facts.dart';
 import 'package:dbscope/meta/read_only_exec.dart';
+import 'package:dbscope_postgres_plugin/dbscope_postgres_plugin.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _env(String key, String fallback) => Platform.environment[key] ?? fallback;

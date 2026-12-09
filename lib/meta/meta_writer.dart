@@ -15,7 +15,7 @@ class MetaWriter {
   final DbExecutor executor;
   final MetadataSettings settings;
 
-  bool get _sqlite => isSqliteExecutor(executor);
+  bool get _sqlite => executor.dialect == SqlDialect.sqlite;
   MetaTableNames get _names => MetaTableNames.forExecutor(executor, settings);
 
   /// DDL that creates the four metadata tables, for the "Initialize…"

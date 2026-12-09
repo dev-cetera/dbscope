@@ -20,7 +20,6 @@
 import 'package:dbscope/catalog/pg_type.dart';
 import 'package:dbscope/catalog/schema_catalog.dart';
 import 'package:dbscope/db/executor.dart';
-import 'package:dbscope/db/sqlite_kind.dart';
 import 'package:dbscope/meta/meta_models.dart';
 import 'package:dbscope/query/cancel_token.dart';
 import 'package:dbscope/query/pager.dart';
@@ -181,9 +180,23 @@ void main() {
 
     test('a nullable sort column keeps the NULL run reachable (Postgres, ASC)', () async {
       final executor = FakeDbExecutor();
-      executor.enqueue(_rows([['Alice', 1], ['Bob', 2]]));
-      executor.enqueue(_rows([[null, 3], [null, 4]]));
-      executor.enqueue(_rows([[null, 5]]));
+      executor.enqueue(
+        _rows([
+          ['Alice', 1],
+          ['Bob', 2],
+        ]),
+      );
+      executor.enqueue(
+        _rows([
+          [null, 3],
+          [null, 4],
+        ]),
+      );
+      executor.enqueue(
+        _rows([
+          [null, 5],
+        ]),
+      );
       final pager = KeysetPager(
         conn: executor,
         schema: 'public',
@@ -209,9 +222,18 @@ void main() {
     });
 
     test('a NULL boundary on SQLite (NULLs first in ASC) moves on to non-NULLs', () async {
-      final executor = FakeDbExecutor(kind: kSqliteKind);
-      executor.enqueue(_rows([[null, 1], [null, 2]]));
-      executor.enqueue(_rows([['a', 3]]));
+      final executor = FakeDbExecutor(dialect: SqlDialect.sqlite);
+      executor.enqueue(
+        _rows([
+          [null, 1],
+          [null, 2],
+        ]),
+      );
+      executor.enqueue(
+        _rows([
+          ['a', 3],
+        ]),
+      );
       final pager = KeysetPager(
         conn: executor,
         schema: 'main',
@@ -457,16 +479,17 @@ void main() {
   });
 
   group('no-PK tiebreak', () {
-    ColumnInfo column(String name, String typeName, {AccessLevel level = AccessLevel.full}) => ColumnInfo(
-      name: name,
-      type: PgType.text,
-      typeName: typeName,
-      nullable: true,
-      defaultExpr: null,
-      isGenerated: false,
-      isIdentity: false,
-      accessLevel: level,
-    );
+    ColumnInfo column(String name, String typeName, {AccessLevel level = AccessLevel.full}) =>
+        ColumnInfo(
+          name: name,
+          type: PgType.text,
+          typeName: typeName,
+          nullable: true,
+          defaultExpr: null,
+          isGenerated: false,
+          isIdentity: false,
+          accessLevel: level,
+        );
 
     test('a sorted no-PK table also sorts by its other sortable columns', () async {
       final executor = FakeDbExecutor();
@@ -490,7 +513,7 @@ void main() {
     });
 
     test('on SQLite every column can break a tie', () async {
-      final executor = FakeDbExecutor(kind: kSqliteKind);
+      final executor = FakeDbExecutor(dialect: SqlDialect.sqlite);
       final pager = KeysetPager(
         conn: executor,
         schema: 'main',

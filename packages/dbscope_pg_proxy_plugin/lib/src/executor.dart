@@ -15,8 +15,8 @@ import 'dart:typed_data';
 
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/db/executor.dart';
-import 'package:dbscope/db/postgres_executor.dart' show pgTypeNameForOid;
 import 'package:dbscope/query/cancel_token.dart';
+import 'package:dbscope_pg_core/dbscope_pg_core.dart' show pgTypeNameForOid;
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -90,6 +90,9 @@ class PgProxyExecutor implements DbExecutor {
 
   @override
   String get kind => kPgProxyKind;
+
+  @override
+  SqlDialect get dialect => SqlDialect.postgres;
 
   @override
   bool get isOpen => !_closed;

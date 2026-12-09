@@ -32,12 +32,29 @@ jobs:
           cache: true
 
       - run: flutter pub get
+      # The root analyze covers packages/ too. dbscope_pg_core's tests use
+      # package:test, which the app doesn't depend on, so resolve it first.
+      - name: Resolve the shared Postgres package
+        working-directory: packages/dbscope_pg_core
+        run: dart pub get
       - run: flutter analyze
       - run: flutter test
       # Packages with their own tests (the root run covers test/ only).
       - name: Test the hosted plugins package
         working-directory: packages/dbscope_hosted_plugins
         run: flutter test
+      - name: Test the Postgres plugin package
+        working-directory: packages/dbscope_postgres_plugin
+        run: flutter test
+      - name: Test the SQLite plugin package
+        working-directory: packages/dbscope_sqlite_plugin
+        run: flutter test
+      - name: Test the on-device SQLite plugin package
+        working-directory: packages/dbscope_sqflite_plugin
+        run: flutter test
+      - name: Test the shared Postgres package
+        working-directory: packages/dbscope_pg_core
+        run: dart test
 
   # The shipped target. Catches a broken macOS build (native plugins, pods,
   # entitlements) on the PR instead of at release time.
