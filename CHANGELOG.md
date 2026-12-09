@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-10
+
+- The web build opens a Quick connect address carried in its link (#http://127.0.0.1:<port>/…, this computer only), taken out of the address bar first; Quick connect connections last for the session only (never saved or reopened); a provider's refusal is shown as the provider's (2026-12-10)
+
 ## 2026-12-09
 
 - PGlite: dbscope asks before closing a dump connection with unsaved edits (Save… / Don't save / Cancel on Disconnect, Cancel, edit, remove, link re-import and quit; a quick-connect renewal refuses instead) through core's HoldsUnsavedWork (lib/db/unsaved_work.dart, lib/connection/close_prompt.dart) (2026-12-09)
