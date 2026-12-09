@@ -99,6 +99,12 @@ class ConnectionRegistry extends ChangeNotifier {
     // BusService wildcards only match a `.*` suffix, so subscribe to
     // `meta.*` and filter for `meta.changed:<profileId>` here.
     _metaSub = _busClient!.subscribe('meta.*').listen(_onMetaEvent);
+    MetadataCache.instance.onViewAsChanged = (profileId) {
+      // The DBML (AI prompt, export) was built under the previous policy.
+      final executor = _states[profileId]?.executor;
+      DbmlCache.instance.invalidate(profileId);
+      if (executor != null) DbmlCache.instance.warm(profileId, executor);
+    };
     MetadataCache.instance.onReloadedBroadcast = (profileId) async {
       try {
         await _busClient?.publish('meta.changed:$profileId', {
@@ -447,6 +453,16 @@ class ConnectionRegistry extends ChangeNotifier {
       } catch (_) {}
     }
     notifyListeners();
+  }
+
+  /// Closes [profileId]'s connection, aborting whatever is running on it, and
+  /// opens a new one.
+  Future<void> reconnect(String profileId, {BuildContext? context}) async {
+    await killConnection(profileId);
+    final state = _states[profileId];
+    if (state == null) return;
+    // Only used to show a prompt, so a page that has gone just means no prompt.
+    await _connect(state, context: (context?.mounted ?? false) ? context : null);
   }
 
   /// Replace the per-table overrides for one (schema, table) on a

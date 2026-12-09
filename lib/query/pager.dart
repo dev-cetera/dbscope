@@ -5,6 +5,16 @@ import '../meta/masked_value.dart';
 import '../util/sql_quote.dart';
 import 'cancel_token.dart';
 
+/// Types Postgres can sort out of the box. A column of any other type (json,
+/// xml, point, a custom type) would make ORDER BY fail, so it can't be a
+/// tiebreaker.
+const _kSortableTypeNames = {
+  'bool', 'int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'money', 'oid',
+  'text', 'varchar', 'bpchar', 'char', 'name', 'uuid', 'bytea',
+  'date', 'time', 'timetz', 'timestamp', 'timestamptz', 'interval',
+  'inet', 'cidr', 'macaddr',
+};
+
 class Page {
   Page({required this.rows, this.lastSortVals, this.lastPkVals});
   final List<List<Object?>> rows;
@@ -52,6 +62,10 @@ class KeysetPager {
   var _done = false;
   var _started = false;
 
+  /// Rows fetched so far. Only the no-PK path pages by it (OFFSET); a keyed
+  /// table seeks by cursor instead.
+  var _fetchedRows = 0;
+
   bool get isDone => _done;
 
   /// The SELECT list: every column the catalog returned (columns at access
@@ -73,26 +87,6 @@ class KeysetPager {
   };
 
   Stream<Page> pages({CancelToken? cancelToken}) async* {
-    if (pkColumns.isEmpty) {
-      // No PK: single page LIMIT only, no further iteration.
-      final qualified = quoteQualified(schema, table);
-      final sortClause = sortColumn == null
-          ? ''
-          : ' ORDER BY ${quoteIdent(sortColumn!)} ${descending ? "DESC" : "ASC"}';
-      final whereSql = (baseWhere == null || baseWhere!.isEmpty) ? '' : ' WHERE $baseWhere';
-      final selectList = explicitColumns && columns.isNotEmpty ? _selectList : '*';
-      final sql = 'SELECT $selectList FROM $qualified$whereSql$sortClause LIMIT $pageSize';
-      final result = baseWhereParams.isEmpty
-          ? await conn.execute(sql, cancelToken: cancelToken)
-          : await conn.execute(
-              sql,
-              positional: baseWhereParams,
-              cancelToken: cancelToken,
-            );
-      _done = true;
-      yield Page(rows: maskRows(result.rows, _maskedIndexes));
-      return;
-    }
     while (!_done) {
       if (cancelToken?.isCancelled ?? false) return;
       final result = await _fetchOne(cancelToken: cancelToken);
@@ -125,10 +119,11 @@ class KeysetPager {
   Future<Page> _fetchOne({CancelToken? cancelToken}) async {
     _started = true;
     final qualified = quoteQualified(schema, table);
-    final colsSql = _selectList;
+    final colsSql = pkColumns.isEmpty && !(explicitColumns && columns.isNotEmpty) ? '*' : _selectList;
     final orderColumns = <String>[
       if (sortColumn != null) quoteIdent(sortColumn!),
       for (final primaryKey in pkColumns) quoteIdent(primaryKey),
+      ..._offsetTiebreakers.map(quoteIdent),
     ];
     final direction = descending ? 'DESC' : 'ASC';
     // Views in information_schema and arbitrary unkeyed relations can have
@@ -146,17 +141,18 @@ class KeysetPager {
       whereParts.add(baseWhere!);
     }
 
-    // Keyset cursor needs PK columns to seek by. Without them every page
-    // would build the same `() > ()` tuple — skip the keyset and emit a
-    // single LIMIT page instead (the no-PK branch in pages() does the
-    // same thing for the streaming API).
+    // The keyset cursor needs PK columns to seek by; without them the
+    // OFFSET below does the paging.
     if (pkColumns.isNotEmpty && _lastPrimaryKeyValues != null && _started) {
       whereParts.add(_cursorPredicate(params));
     }
 
     final whereClause = whereParts.isEmpty ? '' : ' WHERE ${whereParts.join(' AND ')}';
 
-    final sql = 'SELECT $colsSql FROM $qualified$whereClause$orderClause LIMIT $pageSize';
+    // No primary key means no cursor to seek by, so a table without one
+    // pages by OFFSET: slower deep in the table, but every row is reachable.
+    final offsetClause = pkColumns.isEmpty && _fetchedRows > 0 ? ' OFFSET $_fetchedRows' : '';
+    final sql = 'SELECT $colsSql FROM $qualified$whereClause$orderClause LIMIT $pageSize$offsetClause';
     final result = params.isEmpty
         ? await conn.execute(sql, cancelToken: cancelToken)
         : await conn.execute(sql, positional: params, cancelToken: cancelToken);
@@ -170,10 +166,8 @@ class KeysetPager {
       return Page(rows: <List<Object?>>[]);
     }
     final rows = result.rows;
-    // No PK -> no keyset cursor possible. Return this single page and
-    // stop; callers like TableLoader/fetchNext won't try a second query.
     if (pkColumns.isEmpty) {
-      _done = true;
+      _fetchedRows += rows.length;
       return Page(rows: maskRows(rows, _maskedIndexes));
     }
     final last = rows.last;
@@ -192,6 +186,24 @@ class KeysetPager {
       lastSortVals: sortValues,
       lastPkVals: primaryKeyValues,
     );
+  }
+
+  /// OFFSET paging is only right if every query returns the rows in the same
+  /// order, and rows that tie on the sort column have no order of their own.
+  /// So a sorted table without a primary key also sorts by its other columns.
+  /// Rows equal in all of them are interchangeable, so it can't matter which
+  /// page gets which. Masked columns stay out, as sorting by one would reveal
+  /// its values. An unsorted table stays unordered: sorting it would turn
+  /// opening a huge table into a full scan per page.
+  Iterable<String> get _offsetTiebreakers {
+    if (pkColumns.isNotEmpty || sortColumn == null) return const [];
+    final sortable = conn.kind == kSqliteKind
+        ? columns
+        : columns.where((column) => _kSortableTypeNames.contains(column.typeName));
+    return [
+      for (final column in sortable)
+        if (column.name != sortColumn && !column.isMasked) column.name,
+    ];
   }
 
   /// Where NULLs of the sort column fall in this backend's default order

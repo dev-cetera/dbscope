@@ -5,11 +5,9 @@
 // this file is the only place that knows about JSON envelopes — callers
 // see the standard DbExecutor surface.
 //
-// Cancellation: the WebSocket has no per-message cancel, so we honour
-// the CancelToken before returning rows (best effort). Closing the
-// executor with force: true drops the socket, which causes the proxy
-// to close its upstream Postgres connection — same shape as
-// PostgresExecutor's close-to-cancel pattern.
+// Cancellation: a fired CancelToken sends a `cancel` envelope, and the proxy
+// stops the statement on the server. Closing the executor with force: true
+// drops the socket, which aborts the upstream Postgres connection.
 
 import 'dart:async';
 import 'dart:convert';
@@ -17,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/db/executor.dart';
+import 'package:dbscope/db/postgres_executor.dart' show pgTypeNameForOid;
 import 'package:dbscope/query/cancel_token.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -100,7 +99,7 @@ class PgProxyExecutor implements DbExecutor {
     // The proxy holds one Postgres session per socket, so a session setting
     // sticks for every later statement, exactly as on a direct connection.
     sessionReadOnly: true,
-    cancelByClose: true,
+    cancelsRunningStatement: true,
     dml: true,
   );
 
@@ -110,10 +109,12 @@ class PgProxyExecutor implements DbExecutor {
     List<Object?>? positional,
     Map<String, Object?>? named,
     CancelToken? cancelToken,
+    RowCap? rowCap,
   }) async {
     if (_closed) {
       throw StateError('PgProxy executor is closed');
     }
+    if (cancelToken?.isCancelled ?? false) return const DbResult(columns: [], rows: []);
     final id = _ids.next();
     final completer = Completer<Map<String, Object?>>();
     _pending[id] = completer;
@@ -124,8 +125,16 @@ class PgProxyExecutor implements DbExecutor {
       if (named != null) 'named': named.map((key, value) => MapEntry(key, _wire(value))),
       if (named == null && positional != null)
         'positional': [for (final value in positional) _wire(value)],
+      if (rowCap != null) ...{'maxRows': rowCap.maxRows, 'rowCapMode': rowCap.mode.name},
     };
     _channel.sink.add(jsonEncode(message));
+    unawaited(
+      cancelToken?.whenCancelled.then((_) {
+        if (!_closed && _pending.containsKey(id)) {
+          _channel.sink.add(jsonEncode({'type': 'cancel', 'id': id}));
+        }
+      }),
+    );
     final reply = await completer.future;
     if (cancelToken?.isCancelled ?? false) {
       return const DbResult(columns: [], rows: []);
@@ -142,7 +151,7 @@ class PgProxyExecutor implements DbExecutor {
         if (columnJson is Map)
           DbColumn(
             name: (columnJson['name'] as String?) ?? '',
-            typeName: columnJson['typeName'] as String?,
+            typeName: pgTypeNameForOid(columnJson['typeOid'] as int?),
           ),
     ];
     final rows = <List<Object?>>[
@@ -150,7 +159,12 @@ class PgProxyExecutor implements DbExecutor {
         if (row is List) [for (final value in row) _decode(value)],
     ];
     final affected = (reply['affected'] as num?)?.toInt() ?? 0;
-    return DbResult(columns: columns, rows: rows, affectedRows: affected);
+    return DbResult(
+      columns: columns,
+      rows: rows,
+      affectedRows: affected,
+      truncated: reply['truncated'] == true,
+    );
   }
 
   @override
@@ -231,6 +245,12 @@ class PgProxyExecutor implements DbExecutor {
 
   void _onDone() {
     _closed = true;
+    final readyCompleter = _readyCompleter;
+    if (readyCompleter != null && !readyCompleter.isCompleted) {
+      readyCompleter.completeError(
+        PgProxyException('proxy connection closed before it was ready'),
+      );
+    }
     for (final pending in _pending.values) {
       if (!pending.isCompleted) {
         pending.completeError(StateError('proxy WebSocket closed'));

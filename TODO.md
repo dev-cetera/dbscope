@@ -82,6 +82,53 @@ rg -n '\[SIMPLE\]' TODO.md
 - **Blocker.** none
 - **Noticed.** 2026-12-09, while documenting hosted plugins.
 
+### **[P3]** Abort the AI request when Stop is pressed, instead of ignoring its answer
+
+- **Where.** `untilCancelled` in `lib/query/cancel_token.dart`, `_askAi` in `lib/query/query_tab_view.dart`, `SqlAssistant.askSql`.
+- **Why.** Stop stops waiting, but the HTTP request runs on and still spends the user's API tokens.
+- **Effort.** `<4h`
+- **Blocker.** needs cancellation in `package:ai_broker`.
+- **Noticed.** 2026-11-07, while fixing Stop during an AI question.
+
+### **[P3]** Add widget tests for the Stop button's wiring and the next-page failure toast
+
+- **Where.** `lib/shell/footer.dart`, `_loadMore` in `lib/table/table_tab_view.dart`, `_load` in `lib/navigator/parts/row_list_column.dart`.
+- **Why.** The logic behind them is tested (`AppState.cancelAll`, `LatestRequest`), but nothing proves the widgets call it, so a wiring mistake would pass the suite.
+- **Effort.** `<4h`
+- **Blocker.** none
+- **Noticed.** 2026-11-07, while listing what the bug fixes left untested.
+
+### **[P3]** Share the enum-codec discovery between the desktop executor and the proxy
+
+- **Where.** `PostgresExecutor.loadEnumCodecs` in `lib/db/postgres_executor.dart`, `_loadEnumCodecs` and `_EnumCodec` in `packages/dbscope_pg_proxy/bin/dbscope_pg_proxy.dart`.
+- **Why.** Two copies of the same code. `packages/dbscope_pg_core` now exists, so one can live there, as the value decoder does.
+- **Effort.** `<1h`
+- **Blocker.** none
+- **Noticed.** 2026-11-07, while moving the value decoder.
+
+### **[P2]** Compute table histograms server-side instead of sampling the first 10 000 rows
+
+- **Where.** `lib/meta/chart_sql.dart` (`kHistogramSampleRows`), `lib/meta/charts/chart_data.dart`, `lib/meta/charts/chart_view.dart`.
+- **Why.** A table histogram now says it is a sample, but it still bins the first 10 000 rows in heap order, so the shape can differ from the whole table. Bucket counts computed in SQL would be exact. Named-query and inline-SQL histograms are also never labelled as samples.
+- **Effort.** `<4h`
+- **Blocker.** none
+- **Noticed.** 2026-11-07, while fixing the histogram-sample bug.
+
+### **[P3]** Hide, or reword the tooltip of, a `roles:` action on a connection with no access control
+
+- **Where.** `actionUnavailableReason` in `lib/meta/ui/meta_menu.dart`.
+- **Why.** Such an action is now unavailable (correct), but the tooltip still reads "Only for roles: …", which does not say why it is closed there.
+- **Effort.** `<15min`
+- **Blocker.** none
+- **Noticed.** 2026-11-07, while fixing the `roles:` bug.
+
+### **[P3]** Place new Linked view cards using their real size, not a guessed one
+
+- **Where.** `lib/linked/linked_view.dart:464` (`_placeNextTo`).
+- **Why.** It looks for a free slot as if the new card were `source.width` wide and four rows tall. The canvas now pushes neighbours away once the card's real size is known, so nothing overlaps, but a tall or wide card can make its neighbours jump a moment after it appears. Placing it with its real size (or the compact-column count, which is known from the FKs) would avoid the jump.
+- **Effort.** `<1h`.
+- **Blocker.** none.
+- **Noticed.** 2026-11-03, while fixing overlapping schema diagram cards.
 ### **[P2]** Find out whether the release build still needs `disable-library-validation`
 
 - **Where.** `macos/Runner/Release.entitlements` (`com.apple.security.cs.disable-library-validation`)

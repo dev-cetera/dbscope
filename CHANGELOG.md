@@ -4,10 +4,45 @@
 
 ## 2026-12-09
 
+- Hosted plugins: File > Add plugin from URL... installs a connection kind described by a JSON manifest; you sign in in your browser and dbscope queries through the publisher's endpoint (packages/dbscope_hosted_plugins) (2026-12-09)
 - Postgres connections respect the login's own privileges: tables it can't SELECT are hidden, and the grid is read-only with a plain reason where it lacks UPDATE, INSERT or DELETE (2026-12-09)
+
+## 2026-11-07
+
+- A table that fails to load its next page now says so instead of looking finished (2026-11-07)
+- When the AI asks a clarifying question the tab shows it instead of an empty SQL error (2026-11-07)
+- A malformed include in a metadata file is reported as a problem instead of stopping the connection from opening (2026-11-07)
+- Stop on an AI question stops waiting for it without closing the connection, and Stop now closes the connection of the running tab rather than whichever is active (2026-11-07)
+- The web build shows interval, bytea, money, inet, array and similar values as Postgres text, matching the desktop app (2026-11-07)
+- Sorted tables with no primary key no longer repeat or skip tied rows between pages (2026-11-07)
+- The web proxy holds at most --max-rows rows per result instead of reading them all first (2026-11-07)
+- Query tabs no longer load a whole huge result to show 10,000 rows: a plain read stops at the limit on the server, including inside an open transaction (2026-11-07)
+- Stop now cancels a running Postgres query on the server, directly and through the web proxy, and keeps the connection and any open transaction instead of reconnecting (2026-11-07)
+- Fixed: a URL at the end of a sentence in a cell opens without the trailing full stop, comma or bracket (2026-11-07)
+- Fixed: Copy table now works on tables with generated or GENERATED ALWAYS identity columns (2026-11-07)
+- Fixed: interval, time, bytea, array, money, inet, cidr, macaddr, timetz and bit cells show Postgres text and can be edited (desktop Postgres) (2026-11-07)
+- Fixed: editing numeric cells no longer rounds through a double, so long exact decimals save as typed (2026-11-07)
+- Fixed: SQLite tables whose names start with sqlite plus one character (sqlite3_meta, sqlitex) now appear in the sidebar (2026-11-07)
+- Fixed: tables without a primary key now load beyond their first page (OFFSET paging) instead of stopping at 500 rows (2026-11-07)
+- Fixed: Navigator row list ignores a slow older load that finishes after a newer filter, and a stale Load more page (2026-11-07)
+- Fixed: Postgres and SQLite index hints no longer mark INCLUDE-payload columns or columns of partial indexes as indexed (2026-11-07)
+- Fixed: SQLite INTEGER PRIMARY KEY columns are recognised as identity (DBML export emits increment, insert dialog omits the generated key) (2026-11-07)
+- Fixed: the CHECK-violation toast now quotes the constraint of the table that failed, not a same-named one from another table (2026-11-07)
+- Fixed: a viewer who cannot see the tenant or soft-delete column of a table is still filtered by it, instead of seeing every tenant's and deleted rows (2026-11-07)
+- Table histograms that hit the 10 000-row read limit now say the chart is a sample of the first rows, not the whole table (2026-11-07)
+- Row charts whose SQL binds a masked value now say so instead of failing or drawing an empty chart (2026-11-07)
+- Role-restricted metadata actions are now unavailable on connections without access control instead of runnable by everyone (2026-11-07)
+- Metadata actions with a null 'when' value (for example row.deleted_at: null) now only show on rows where that cell is NULL instead of on every row (2026-11-07)
+- View as now rebuilds the schema context sent to the AI and the DBML export, so tables hidden from the previewed role no longer leak into them (2026-11-07)
+- On-device Android: database paths with spaces now pull and push correctly (2026-11-07)
+- SQLite: [bracket] and backtick identifiers no longer confuse the multi-statement check (2026-11-07)
+- Shell env file: source ~/file is now followed, and double-quoted values keep backslashes and escaped dollar signs like a shell (2026-11-07)
+- pg-proxy connections now fail immediately with a closed error when the proxy drops the socket before ready (2026-11-07)
+- Web proxy: JSON object columns no longer fail every query, and result column types show real Postgres names (int4, text) instead of Type(oid:N) (2026-11-07)
 
 ## 2026-11-03
 
+- Schema and Linked view cards no longer end up on top of each other after expanding, resizing, dragging or loading a card (2026-11-03)
 - New users now get a welcome dialog on first launch (web and desktop) explaining how to connect and what to try; reopen it from Help ▸ Welcome… (2026-11-03)
 - File ▸ Show crash log opens the folder with dbscope.log for bug reports (desktop) (2026-11-03)
 - dbscope_pg_proxy can be pinned to one database with --allow-db-host, and caps each result at --max-rows rows (default 100000, flagged truncated) (2026-11-03)
@@ -28,6 +63,7 @@
 - Cells in json and xml columns can be edited on Postgres; the save used to fail every time with "operator does not exist" (2026-11-03)
 - JSON export of a query result no longer fails on date and timestamp columns, and no longer drops a column whose name repeats (2026-11-03)
 - On a phone's app database, reads no longer push the whole file back to the device; only statements that change the file do, and writes inside BEGIN … COMMIT push once at the COMMIT (2026-11-03)
+- New default theme "dbscope Orange": VS Code Dark Modern with the logo's orange as the accent. The blue VS Code theme stays in View > Theme. (2026-11-03)
 - Query result headers now also show the names of enums, domains and extension types (looked up once per connection) (2026-11-03)
 - The connection dialog's Read-only switch now proposes a default and says why: on when the name says prod/live/main or the server is remote, off for a database on this machine; it stops following once you flip it (2026-11-03)
 - Re-importing a connection link (or auto-connecting) for an open profile now reconnects when the host, user, password or other connection settings changed, instead of keeping the old connection (2026-11-03)

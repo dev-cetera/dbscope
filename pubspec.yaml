@@ -22,6 +22,8 @@ dependencies:
   #   path: packages/dbscope_doom_plugin
   dbscope_hosted_plugins:
     path: packages/dbscope_hosted_plugins
+  dbscope_pg_core:
+    path: packages/dbscope_pg_core
   dbscope_pg_proxy_plugin:
     path: packages/dbscope_pg_proxy_plugin
   dbscope_portal_plugin:

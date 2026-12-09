@@ -151,6 +151,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0+1"
+  dbscope_pg_core:
+    dependency: transitive
+    description:
+      path: "../dbscope_pg_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_pg_proxy_plugin:
     dependency: "direct main"
     description:
@@ -677,10 +684,10 @@ packages:
     dependency: transitive
     description:
       name: postgres
-      sha256: cdc4cb9c3dccf830780ac5c46672a33d842ca11087ca73e28d2ed7cb6a35e177
+      sha256: f2571f6f4256e94d87334d7189fcf28407500c34cd0ebcb74cff21fab5f4e988
       url: "https://pub.dev"
     source: hosted
-    version: "3.7.1"
+    version: "3.5.20"
   pub_semver:
     dependency: transitive
     description:

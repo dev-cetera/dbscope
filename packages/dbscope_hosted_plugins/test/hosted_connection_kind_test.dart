@@ -43,6 +43,7 @@ class _OpenedExecutor implements DbExecutor {
     List<Object?>? positional,
     Map<String, Object?>? named,
     CancelToken? cancelToken,
+    RowCap? rowCap,
   }) => throw UnimplementedError();
   @override
   Future<void> setReadOnly({required bool readOnly}) async {}
