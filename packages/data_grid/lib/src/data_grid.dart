@@ -197,6 +197,10 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
   final _model = GridModel();
   final _vScroll = ScrollController();
   final _hScroll = ScrollController();
+
+  /// The body [Listener], whose local space the hit test and the cell
+  /// rectangles share.
+  final GlobalKey _bodyKey = GlobalKey();
   final _gridFocus = FocusNode(debugLabel: 'DataGrid');
   final _gutterScroll = ScrollController();
   late final _fallbackRowHeight = ValueNotifier<double>(_kDefaultRowHeight);
@@ -510,7 +514,7 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
     if (!editor.canEdit(spec)) return;
     if (widget.onCellEdit == null) return;
     if (editor.requiresDialog(spec)) {
-      unawaited(_editViaDialog(row, originalIndex, spec));
+      unawaited(_editViaDialog(row, column, originalIndex, spec));
       return;
     }
     _pendingEdit = _currentData.rows[row][originalIndex];
@@ -519,17 +523,52 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
 
   Future<void> _editViaDialog(
     int row,
+    int viewColumn,
     int originalIndex,
     GridColumnSpec<TypeTag> spec,
   ) async {
     final editor = widget.cellEditor!;
     final oldValue = _currentData.rows[row][originalIndex];
-    final result = await editor.openDialog(context, oldValue, spec);
+    final result = await editor.openDialog(
+      context,
+      CellDialogRequest<TypeTag>(
+        rowIdx: row,
+        column: spec,
+        currentValue: oldValue,
+        anchor: _cellRect(row, viewColumn),
+      ),
+    );
     if (result == null) return;
     if (result == oldValue) return;
     widget.onCellEdit?.call(
       GridEditEvent(row, spec.name, oldValue, result),
     );
+  }
+
+  /// The cell at [row], view column [viewColumn], in global coordinates.
+  /// The body's local space is the one [_hitTest] reads: x already
+  /// scrolled with the horizontal scroll view, y before the vertical
+  /// scroll.
+  Rect _cellRect(int row, int viewColumn) {
+    var left = 0.0;
+    for (var v = 0; v < viewColumn; v++) {
+      left += _model.widthAt(v);
+    }
+    var top = 0.0;
+    if (_rowHeightOverrides.isEmpty) {
+      top = row * _rowHeight;
+    } else {
+      for (var i = 0; i < row; i++) {
+        top += _heightFor(i);
+      }
+    }
+    final vOffset = _vScroll.hasClients ? _vScroll.offset : 0.0;
+    final local = Rect.fromLTWH(left, top - vOffset, _model.widthAt(viewColumn), _heightFor(row));
+    final body = _bodyKey.currentContext?.findRenderObject();
+    if (body is! RenderBox || !body.attached) {
+      throw StateError('The grid body is not laid out, so the cell has no position.');
+    }
+    return local.shift(body.localToGlobal(Offset.zero));
   }
 
   ({int row, int col})? _hitTest(Offset localPosition) {
@@ -780,6 +819,7 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
                         details.localPosition,
                       ),
                       child: Listener(
+                        key: _bodyKey,
                         behavior: HitTestBehavior.translucent,
                         onPointerDown: (e) => _onBodyPointerDown(e, e.localPosition),
                         onPointerMove: (e) => _onBodyPointerMove(e, e.localPosition),

@@ -8,6 +8,7 @@ import 'package:data_grid/data_grid.dart' as g;
 import 'package:flutter/material.dart';
 import 'package:widgets/widgets.dart';
 
+import '../catalog/column_reference.dart';
 import '../catalog/pg_type.dart';
 import '../catalog/schema_catalog.dart';
 import '../db/edit_policy.dart';
@@ -15,6 +16,8 @@ import '../meta/meta_models.dart';
 import 'cell_value_display.dart';
 import 'grid_data.dart';
 import 'inputs/column_input.dart';
+import 'reference/reference_columns.dart';
+import 'reference/reference_picker.dart';
 
 /// Cell renderer that delegates to the shared `CellValueDisplay`
 /// widget — same code path the property inspector uses, so the email
@@ -26,6 +29,7 @@ class PgTypeCellRenderer extends g.CellRenderer<PgType> {
     this.onFollowLink,
     this.viewMode = GridViewMode.typed,
     this.displayByColumn = const {},
+    this.referenceColumns,
   });
   final Map<String, ForeignKey> outboundByColumn;
   final Map<String, List<ForeignKey>> inboundByColumn;
@@ -35,8 +39,24 @@ class PgTypeCellRenderer extends g.CellRenderer<PgType> {
   /// Metadata display (renderers) by column name.
   final Map<String, DisplaySpec> displayByColumn;
 
+  /// The table's reference columns, whose cells show their rows' labels.
+  final ReferenceColumns? referenceColumns;
+
   @override
   Widget build(BuildContext context, g.CellRenderContext<PgType> ctx) {
+    final references = referenceColumns;
+    if (references == null || references.referenceFor(ctx.column.name) == null) {
+      return _display(ctx, referenceLabel: null);
+    }
+    // Rebuilds this cell alone when its label arrives.
+    return ListenableBuilder(
+      listenable: references,
+      builder: (context, _) =>
+          _display(ctx, referenceLabel: references.labelFor(ctx.column.name, ctx.value)),
+    );
+  }
+
+  Widget _display(g.CellRenderContext<PgType> ctx, {required String? referenceLabel}) {
     return CellValueDisplay(
       value: ctx.value,
       pgType: ctx.column.type ?? PgType.unknown,
@@ -47,19 +67,28 @@ class PgTypeCellRenderer extends g.CellRenderer<PgType> {
       colored: viewMode == GridViewMode.typed,
       detectUrl: viewMode == GridViewMode.typed,
       display: displayByColumn[ctx.column.name],
+      referenceLabel: referenceLabel,
     );
   }
 }
 
 /// Cell editor backed by `ColumnInput.forPolicy`. Returns canEdit=false
 /// when no [EditPolicy] is supplied for the column or the policy is
-/// read-only. JSON columns route through a dialog rather than the
-/// inline editor (a multi-line JSON editor would not fit a 32 px row).
+/// read-only. A reference column (one naming rows of another table) opens
+/// the reference picker popover, which saves by itself; JSON columns
+/// route through a dialog rather than the inline editor (a multi-line
+/// JSON editor would not fit a 32 px row).
 class EditPolicyCellEditor extends g.CellEditor<PgType> {
-  const EditPolicyCellEditor(this.policiesByColumn);
+  const EditPolicyCellEditor(this.policiesByColumn, {this.referencePicker});
   final Map<String, EditPolicy> policiesByColumn;
 
+  /// Set where the grid's tab can write cells for the picker (the table
+  /// tab). Without it, reference columns edit as plain text.
+  final ReferencePickerHost? referencePicker;
+
   EditPolicy? _policyFor(String column) => policiesByColumn[column];
+
+  ColumnReference? _referenceFor(String column) => referencePicker?.columns.referenceFor(column);
 
   @override
   bool canEdit(g.GridColumnSpec<PgType> column) {
@@ -69,6 +98,7 @@ class EditPolicyCellEditor extends g.CellEditor<PgType> {
 
   @override
   bool requiresDialog(g.GridColumnSpec<PgType> column) {
+    if (_referenceFor(column.name) != null) return true;
     final type = column.type;
     return type == PgType.json || type == PgType.jsonb;
   }
@@ -76,13 +106,18 @@ class EditPolicyCellEditor extends g.CellEditor<PgType> {
   @override
   Future<Object?> openDialog(
     BuildContext context,
-    Object? currentValue,
-    g.GridColumnSpec<PgType> column,
+    g.CellDialogRequest<PgType> request,
   ) async {
+    final reference = _referenceFor(request.column.name);
+    final host = referencePicker;
+    if (reference != null && host != null) {
+      await openReferencePicker(context, host: host, reference: reference, request: request);
+      return null;
+    }
     return showJsonEditorDialog(
       context,
-      columnName: column.name,
-      currentValue: jsonSourceOf(currentValue),
+      columnName: request.column.name,
+      currentValue: jsonSourceOf(request.currentValue),
     );
   }
 

@@ -62,18 +62,37 @@ abstract class CellEditor<TypeTag> {
   /// Default: return the value unchanged.
   Object? canonicalize(Object? raw, GridColumnSpec<TypeTag> column) => raw;
 
-  /// True if this column needs to be edited in a modal dialog rather
-  /// than inline (e.g. multi-line JSON in a 32 px row). When true the
-  /// grid skips inline edit-mode and calls [openDialog] instead.
+  /// True if this column needs to be edited in a modal dialog or popover
+  /// rather than inline (e.g. multi-line JSON in a 32 px row). When true
+  /// the grid skips inline edit-mode and calls [openDialog] instead.
   bool requiresDialog(GridColumnSpec<TypeTag> column) => false;
 
   /// Opens a modal editor; returns the new value or null on cancel.
-  /// Only called when [requiresDialog] returns true.
+  /// Only called when [requiresDialog] returns true. An editor that saves
+  /// the value itself (and shows its own errors) returns null.
   Future<Object?> openDialog(
     BuildContext context,
-    Object? currentValue,
-    GridColumnSpec<TypeTag> column,
+    CellDialogRequest<TypeTag> request,
   ) async {
     return null;
   }
+}
+
+/// The cell a [CellEditor.openDialog] call edits.
+class CellDialogRequest<TypeTag> {
+  const CellDialogRequest({
+    required this.rowIdx,
+    required this.column,
+    required this.currentValue,
+    required this.anchor,
+  });
+
+  /// The row's index in the grid's data.
+  final int rowIdx;
+  final GridColumnSpec<TypeTag> column;
+  final Object? currentValue;
+
+  /// The cell's rectangle in global coordinates, so a popover can open
+  /// under it.
+  final Rect anchor;
 }

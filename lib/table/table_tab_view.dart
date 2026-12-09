@@ -4,13 +4,17 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Page;
 import 'package:widgets/widgets.dart';
 
+import '../catalog/column_reference.dart';
 import '../catalog/schema_catalog.dart';
 import '../connection/registry.dart';
+import '../db/cell_write_outcome.dart';
 import '../db/dml.dart';
 import '../db/edit_policy.dart';
 import '../db/executor.dart';
 import '../db/write_rules.dart';
 import '../grid/data_grid.dart';
+import '../grid/reference/reference_columns.dart';
+import '../grid/reference/reference_picker.dart';
 import '../grid/row_dialog.dart';
 import '../inspector/grid_with_inspector.dart';
 import '../inspector/result_inspector_panel.dart';
@@ -27,6 +31,7 @@ import '../meta/ui/meta_menu.dart';
 import '../navigator/navigator_tab.dart';
 import '../query/cancel_token.dart';
 import '../query/pager.dart';
+import '../query/reference_choices.dart';
 import '../query/runner.dart';
 import '../shell/app_state.dart';
 import '../util/pg_errors.dart';
@@ -128,6 +133,7 @@ class _TableTabViewState extends State<TableTabView> {
     MetadataCache.instance.removeListener(_onMetadataChanged);
     ConnectionRegistry.instance.removeListener(_onRegistryChanged);
     _autoRefreshTimer?.cancel();
+    _referencePicker?.columns.dispose();
     super.dispose();
   }
 
@@ -152,6 +158,52 @@ class _TableTabViewState extends State<TableTabView> {
   DbExecutor? _executor() => ConnectionRegistry.instance.connectionFor(widget.tab.connectionId);
 
   bool _readOnly() => ConnectionRegistry.instance.isReadOnlyFor(widget.tab.connectionId);
+
+  /// Labels and the picker for the table's reference columns, for the
+  /// current foreign keys and columns; rebuilt when either list changes
+  /// (a reload brings new ones, so labels are read afresh).
+  ReferencePickerHost? _referencePicker;
+  List<ForeignKey>? _referencesFromKeys;
+  List<ColumnInfo>? _referencesFromColumns;
+
+  ReferencePickerHost? _currentReferencePicker() {
+    final tab = widget.tab;
+    if (identical(tab.foreignKeys, _referencesFromKeys) &&
+        identical(tab.catalogColumns, _referencesFromColumns)) {
+      return _referencePicker;
+    }
+    final previous = _referencePicker?.columns;
+    // Cells of the previous grid still listen until this frame ends.
+    if (previous != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    }
+    _referencesFromKeys = tab.foreignKeys;
+    _referencesFromColumns = tab.catalogColumns;
+    final references = resolveColumnReferences(
+      schema: tab.schema,
+      table: tab.table,
+      columns: tab.catalogColumns,
+      foreignKeys: tab.foreignKeys,
+    );
+    if (references.byColumn.isEmpty) return _referencePicker = null;
+    return _referencePicker = ReferencePickerHost(
+      columns: ReferenceColumns(references: references, loadChoices: _loadReferenceChoices),
+      write: (rowIdx, column, newValueRaw) =>
+          _writeCell(GridEditEvent(rowIdx, column, null, newValueRaw)),
+    );
+  }
+
+  Future<ReferenceChoicesLoad> _loadReferenceChoices(ColumnReference reference) async {
+    final executor = _executor();
+    if (executor == null) {
+      return const ReferenceChoicesUnavailable('The connection is closed.');
+    }
+    return ReferenceChoiceSource.load(
+      conn: executor,
+      reference: reference,
+      profile: ConnectionRegistry.instance.profileById(widget.tab.connectionId),
+    );
+  }
 
   /// Read-only state the current edit policies were built under.
   late bool _lastReadOnly;
@@ -421,13 +473,37 @@ class _TableTabViewState extends State<TableTabView> {
     await _load();
   }
 
+  /// The grid's inline edit: the grid already shows the typed value, so a
+  /// refused or stale write reloads the table to put the real one back.
   Future<void> _onCellEdit(GridEditEvent event) async {
+    final outcome = await _writeCell(event);
+    if (!mounted) return;
+    switch (outcome) {
+      case CellWriteSaved():
+        return;
+      case CellWriteNotAllowed(:final message):
+        showToast(context, message);
+      case CellWriteRefused(:final message):
+        showToast(context, message);
+        await _load();
+      case CellWriteStale(:final message):
+        showToast(context, message);
+        await _load();
+    }
+  }
+
+  /// Writes one cell through [CellEditor.updateCell] and keeps the grid in
+  /// step. Returns how it ended instead of showing it, so the inline edit
+  /// and the reference picker each show it their own way. A stale write
+  /// reloads the table here, for every caller.
+  Future<CellWriteOutcome> _writeCell(GridEditEvent event) async {
     final tab = widget.tab;
     final data = tab.data;
-    if (data == null) return;
+    if (data == null) {
+      return const CellWriteNotAllowed('The table is still loading.');
+    }
     if (_readOnly()) {
-      showToast(context, 'This connection is read-only.');
-      return;
+      return const CellWriteNotAllowed('This connection is read-only.');
     }
     final policy = tab.editPolicies.firstWhere(
       (editPolicy) => editPolicy.column == event.column,
@@ -447,19 +523,15 @@ class _TableTabViewState extends State<TableTabView> {
       ),
     );
     if (policy.readOnly) {
-      if (policy.readOnlyReason != null) {
-        showToast(context, policy.readOnlyReason!);
-      }
-      return;
+      return CellWriteNotAllowed(policy.readOnlyReason ?? '"${policy.column}" is read-only.');
     }
     final invalid = policy.validate(event.newValueRaw);
-    if (invalid != null) {
-      showToast(context, invalid);
-      return;
-    }
+    if (invalid != null) return CellWriteNotAllowed(invalid);
 
     final executor = _executor();
-    if (executor == null) return;
+    if (executor == null) {
+      return const CellWriteNotAllowed('The connection is closed.');
+    }
 
     final rowValues = data.rows[event.rowIdx];
     final columnIndex = data.columns.indexWhere(
@@ -482,36 +554,41 @@ class _TableTabViewState extends State<TableTabView> {
         oldValue: oldValue,
         newValueRaw: event.newValueRaw,
       );
-      if (!mounted) return;
       if (result.affectedRows == 0) {
-        showToast(
-          context,
-          'Value changed since you loaded it. Refreshing row.',
+        if (mounted) await _load();
+        return const CellWriteStale(
+          'Value changed since you loaded it. The table has been refreshed.',
         );
-        await _load();
-        return;
       }
-      // Mutate the row in place. Pluto already updated its own cell
-      // when the user committed the edit; only re-push if the server
-      // coerced the value to something different. `parseValue` always
-      // allocates fresh, so identity comparison would fire every edit —
-      // use value equality.
+      // Mutate the row in place and push it to the grid, which repaints
+      // the cell: an inline edit shows the parsed value, and a value from
+      // a dialog or the reference picker shows at all.
       data.rows[event.rowIdx][columnIndex] = result.newValue;
-      if (result.newValue != event.newValueRaw) {
+      if (mounted) {
         _gridController.updateCell(event.rowIdx, event.column, result.newValue);
       }
+      return const CellWriteSaved();
     } catch (e) {
-      if (!mounted) return;
-      await _showWriteError(_executor(), 'Update', e);
-      await _load();
+      return CellWriteRefused(await _describeWriteError(executor, 'Update', e));
     }
   }
 
-  /// Surface a write error. For CHECK-violations (code 23514) we look
+  /// Surface a write error as a toast.
+  Future<void> _showWriteError(
+    DbExecutor? executor,
+    String verb,
+    Object error,
+  ) async {
+    final message = await _describeWriteError(executor, verb, error);
+    if (!mounted) return;
+    showToast(context, message);
+  }
+
+  /// A write error in words. For CHECK-violations (code 23514) we look
   /// up the constraint definition so the user sees *what* rule fired
   /// instead of just its name. Best-effort — falls back to the plain
   /// classified message when the catalog lookup misses or errors.
-  Future<void> _showWriteError(
+  Future<String> _describeWriteError(
     DbExecutor? executor,
     String verb,
     Object error,
@@ -522,13 +599,14 @@ class _TableTabViewState extends State<TableTabView> {
         classified.constraintName != null &&
         executor != null) {
       try {
-        final checkDefinition = await SchemaCatalog(
-          executor,
-        ).lookupCheckDefinition(
-          schema: widget.tab.schema,
-          table: widget.tab.table,
-          constraintName: classified.constraintName!,
-        );
+        final checkDefinition =
+            await SchemaCatalog(
+              executor,
+            ).lookupCheckDefinition(
+              schema: widget.tab.schema,
+              table: widget.tab.table,
+              constraintName: classified.constraintName!,
+            );
         if (checkDefinition != null && checkDefinition.isNotEmpty) {
           message = '$message\n→ $checkDefinition';
         }
@@ -536,8 +614,7 @@ class _TableTabViewState extends State<TableTabView> {
         // Best-effort enrichment — fall back to the base message.
       }
     }
-    if (!mounted) return;
-    showToast(context, message);
+    return message;
   }
 
   Future<void> _deleteRow(int rowIndex) async {
@@ -1088,6 +1165,7 @@ class _TableTabViewState extends State<TableTabView> {
             table: tab.table,
             onFollowLink: _followLink,
             displayByColumn: _displayByColumn(),
+            referencePicker: _currentReferencePicker(),
             contextMenuExtras: _menuExtras,
             headerBuilder: (context, columnIndex, header) => MetaColumnHeader.forTable(
               connectionId: tab.connectionId,
