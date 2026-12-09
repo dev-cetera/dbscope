@@ -1,3 +1,4 @@
+import 'package:dbscope/connection/close_prompt.dart';
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/connection/registry.dart';
 import 'package:dbscope/db/plugin.dart';
@@ -28,6 +29,13 @@ class RegistryQuickConnectTarget implements QuickConnectTarget {
 
   @override
   Future<void> renew(ConnectionProfile profile) async {
+    // Renewing reopens the connection, which would drop edits that live only
+    // in memory (a PGlite dump), and nobody is there to ask.
+    if (await wouldLoseUnsavedWork(profile.id)) {
+      throw const QuickConnectException(
+        'It has unsaved edits, so it was not reopened with the new access.',
+      );
+    }
     await _connections.updateProfile(profile);
     await _connections.reconnect(profile.id);
     _requireOpen(profile);

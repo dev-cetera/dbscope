@@ -64,6 +64,19 @@ Future<bool> mayCloseExecutors(
   return true;
 }
 
+/// For closes nobody is asked about (a background renewal): whether closing
+/// [profileId]'s connection now would lose edits. True when it can't tell.
+Future<bool> wouldLoseUnsavedWork(String profileId) async {
+  final executor = ConnectionRegistry.instance.connectionFor(profileId);
+  if (executor == null || !executor.isOpen || executor is! HoldsUnsavedWork) return false;
+  try {
+    return await (executor as HoldsUnsavedWork).hasUnsavedWork();
+  } on Object catch (e, st) {
+    recordError(e, st, context: 'checking $profileId for unsaved edits');
+    return true;
+  }
+}
+
 enum _CloseChoice { save, closeWithoutSaving, keepOpen }
 
 Future<_CloseChoice?> _ask(
