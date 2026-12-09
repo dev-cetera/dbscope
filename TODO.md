@@ -42,6 +42,14 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
+### **[P1]** Build the reference picker widget (foreign-key choices) once the owner picks a design
+
+- **Where.** `lib/grid/pg_grid_adapters.dart` (`EditPolicyCellEditor`), `lib/grid/inputs/column_input.dart`, the row dialog and `PropertyInspector`; core in `lib/catalog/column_reference.dart`, `lib/catalog/link_table.dart`, `lib/query/reference_choices.dart`, `lib/db/reference_selection.dart` (see `docs/architecture.md` "Reference pickers").
+- **Why.** The metadata, paged choice query and NULL/array writes are built and tested; nothing shows them yet. Still to do with the widget: pass `foreignKeys` into the cell editor, show the label beside the key on read-only connections (`lookup`), load a link table's current rows paged and write its add/remove diff, and refuse an empty-string key in `OneReference` on a nullable column (`CellEditor.parseValue`'s `nullIfBlank` would turn it into NULL).
+- **Effort.** `<1d`.
+- **Blocker.** the owner's pick of the picker design (single, multi, none).
+- **Noticed.** 2026-12-10, while building the foreign-key choice core.
+
 ### **[P3]** Load PGlite's non-contrib extensions (pgvector and the like) when a database uses them
 
 - **Where.** `packages/dbscope_pglite_plugin/js/pglite_server.mjs` (`contribExtensions`).
