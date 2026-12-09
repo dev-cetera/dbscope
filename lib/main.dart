@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:code_field/code_field.dart';
 // Doom theme wired out — re-enable with the pubspec dep + register line below.
 // import 'package:dbscope_doom_plugin/dbscope_doom_plugin.dart';
+import 'package:dbscope_hosted_plugins/dbscope_hosted_plugins.dart';
 import 'package:dbscope_portal_plugin/dbscope_portal_plugin.dart';
 import 'package:dbscope_vscode_dark_plugin/dbscope_vscode_dark_plugin.dart';
 // Warcraft theme wired out — re-enable with the pubspec dep + register line below.
@@ -249,6 +250,9 @@ void _registerPlugins() {
 
   // Platform-conditional connection-kind plugins.
   platformConnectionPlugins().forEach(registry.register);
+
+  // Hosted plugins: connection kinds from manifests added by URL.
+  registry.register(HostedPluginsPlugin());
 }
 
 class _SubwindowQuitHook extends WidgetsBindingObserver {

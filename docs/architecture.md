@@ -19,7 +19,7 @@ fvm flutter test test/server_test.dart         # single file
 fvm flutter test test/server_test.dart --plain-name 'routes req'   # single test by name
 ```
 
-Tests are per-unit and live under `test/`: `sql_quote`, `envelope`, `cancel_token`, `dml`, `pager`, `server`, `bus_service`, `postgres_executor_decode`, `shell_env`, `sql_parse`, `pg_type`, `copy_table_job`, `grid_row_ownership`, `resizable`, and the `meta_*` suite. They share `test/support/fake_executor.dart` — a `DbExecutor` stub used wherever a test needs to exercise something that would otherwise want a live DB. Each test file opens with a comment block stating the contract it pins down; read that before editing the production code it covers. `test/widget_test.dart` is an intentional placeholder — do not add coverage there.
+Tests are per-unit and live under `test/`: `sql_quote`, `envelope`, `cancel_token`, `dml`, `pager`, `server`, `bus_service`, `postgres_executor_decode`, `shell_env`, `sql_parse`, `pg_type`, `copy_table_job`, `grid_row_ownership`, `resizable`, and the `meta_*` suite. They share `test/support/fake_executor.dart` — a `DbExecutor` stub used wherever a test needs to exercise something that would otherwise want a live DB. Each test file opens with a comment block stating the contract it pins down; read that before editing the production code it covers. `test/widget_test.dart` is an intentional placeholder — do not add coverage there. A package with its own `test/` folder (`packages/dbscope_hosted_plugins/`) is tested from inside that folder (`cd packages/dbscope_hosted_plugins && fvm flutter test`); the root run covers `test/` only, and CI runs both.
 
 ## CI, releases, web and landing page
 
@@ -75,11 +75,12 @@ DbscopePluginRegistry.instance.register(MyPlugin());
 
 `DbscopeHost` exposes these contribution surfaces:
 - **`host.themes`** → `ThemePlugin(id, label, build, overlays)` (`lib/shell/theme_registry.dart`). The active theme's `overlays` are mounted in the root `Stack`, so the Doom mugshot only ships when the Doom theme is registered.
-- **`host.connections`** → `ConnectionKindPlugin` (`lib/db/plugin.dart`). Postgres / SQLite / pg-proxy / on-device sqflite.
+- **`host.connections`** → `ConnectionKindPlugin` (`lib/db/plugin.dart`). Postgres / SQLite / pg-proxy / on-device sqflite / hosted plugins. Kinds that come and go at runtime (a hosted plugin the user removes) use `unregister`.
 - **`host.tabs`** → `TabKind` (`lib/tabs/tab_kind.dart`). The eight core tab kinds ship through `BuiltinPlugin`; a plugin can add more.
 - **`host.menus`** → `MenuContribution(menu, build)` (`lib/shell/menu_spec.dart`).
 - **`host.sidebarActions`** → `SidebarTableAction(...)` (`lib/shell/sidebar_table_actions.dart`).
 - **`host.aiBrokers`** → `AiBroker` from `package:ai_broker`. The bundled OpenAI / Anthropic / Gemini brokers register through `BuiltinPlugin`.
+- **`host.overlays`** → a `WidgetBuilder` mounted in the root `Stack` of every window, whatever the theme (`lib/shell/app_overlay_registry.dart`). It sits above the Navigator, so it brings its own `Material` and can't use tooltips. The hosted-plugin problems banner uses it.
 
 ### Built-in plugins
 
@@ -149,6 +150,54 @@ dbscope supports more than one kind of database backend. The core never talks to
 
 - `CloudSqlKindPlugin.open` (`cloudsql_plugin.dart`): acquire the proxy, then reuse `PostgresKindPlugin.openConnection(...)` (the shared enum-codec discovery, extracted for this) against `127.0.0.1:localPort`, with a retry loop that tolerates the warm-up window of a freshly-assigned public IP but fails fast on auth errors. Wrapped in `CloudSqlExecutor` (extends `PostgresExecutor`, so `is PostgresExecutor` downcasts like `CopyTableJob` still work) which releases the proxy ref on `close()`.
 - `CloudSqlProxyManager` (`cloudsql_proxy_manager.dart`): per-isolate, **reference-counted, one proxy per (instance, port)**. If something is already listening on the local port (e.g. `backend/scripts/remote/db_proxy.sh`), it is reused and never killed. Otherwise the manager optionally `gcloud sql instances patch --assign-ip`, spawns `cloud-sql-proxy`, and on the last release kills the proxy + `--no-assign-ip`. Binary resolution searches PATH plus Homebrew / gcloud-SDK dirs because GUI-launched apps get a minimal PATH. Needs the macOS sandbox off (already disabled, same as the sqflite plugin) and `gcloud auth login`.
+
+## Hosted plugins (`packages/dbscope_hosted_plugins/`)
+
+A hosted plugin adds connection kinds without shipping code: it is a JSON manifest that an ordinary API endpoint returns (for example `GET https://api.example.com/v1/dbscope-plugin`; no special hosting or `.well-known` path). The package is a normal `DbscopePlugin` (`HostedPluginsPlugin`): one path dependency and one `register` line in `main.dart`, and removing it follows "Removing a plugin". The core knows nothing about it; it only gained two generic hooks, `ConnectionKindRegistry.unregister` and `host.overlays`.
+
+**Manifest, format 1.** Unknown fields are refused at every level, so a typo fails loudly instead of being ignored. Relative URLs resolve against the manifest's own URL, and every URL must be `https`.
+
+```json
+{
+  "dbscopePluginFormat": 1,
+  "id": "com.example.reports",
+  "name": "Example Reports",
+  "iconUrl": "icon.png",
+  "publisher": "api.example.com",
+  "connectionKinds": [
+    {
+      "id": "warehouse",
+      "label": "Example warehouse",
+      "signIn": {
+        "authorizeUrl": "https://auth.example.net/authorize",
+        "tokenUrl": "/v1/oauth/token",
+        "clientId": "dbscope"
+      },
+      "queryUrl": "/v1/dbscope/query",
+      "whoAmIUrl": "/v1/dbscope/me",
+      "capabilitiesUrl": "/v1/dbscope/capabilities"
+    }
+  ]
+}
+```
+
+- `dbscopePluginFormat` is the format version. A newer number is refused with "Update dbscope"; a breaking change to the format bumps it and keeps a parser for the old one.
+- `publisher` must equal the host that served the manifest. It is the name the user is shown before adding, so it can't claim to be someone else. Other hosts the manifest points at are listed in the confirm dialog.
+- `id` and each kind's `id` are short lowercase tokens. A kind registers as `hosted:<plugin id>/<kind id>`, which is what its saved profiles store, so it can't collide with a built-in kind.
+- `whoAmIUrl` (answers `{"displayName": "…"}`) and `capabilitiesUrl` (answers `{"readOnly": true|false}`) are optional and are sent the bearer token. They feed "Signed in as …" and force the profile read-only.
+
+**Sign-in.** OAuth 2.0 authorization code with PKCE (S256) and a one-time `state` (`SignInRequest`). The callback's `state` is checked before anything else in it is read. The code is exchanged at `tokenUrl` (form POST), which must answer a standard token response: `access_token`, `token_type` Bearer, a positive `expires_in`, optionally `refresh_token`. The redirect:
+
+- **macOS:** a loopback server on `http://127.0.0.1:<random port>/callback` (RFC 8252), and the authorize URL opens in the user's browser. The publisher must allow any loopback port.
+- **Web:** a popup opened inside the click; the redirect is the dbscope page's own URL, and dbscope reads the code from the popup once it is back on its origin. The token, "who am I" and capabilities endpoints need CORS for the dbscope origin.
+
+The session (`HostedSession`: token, expiry, refresh token) is stored as the profile's password, so it lives in the keychain like every other secret and never in profile JSON. On connect, a session within a minute of expiry is refreshed; if that fails, a window shows "Sign in again" and a background open (the server's job connection) fails with a plain "sign in again" error.
+
+**Queries.** `queryUrl` speaks the `dbscope_pg_proxy` WebSocket protocol (reusing `PgProxyExecutor`), opened with `{type: open, token}` instead of database credentials, because a browser can't set an `Authorization` header on a WebSocket. The server behind it decides what the token may read; dbscope's database-privilege checks then apply as on any Postgres connection.
+
+**Adding, storing, removing.** File ▸ Add plugin from URL… takes an `https` URL, fetches it (no redirects, 256 KB cap, 15 s timeout), validates it, and shows the publisher, the kinds it adds and the other hosts before **Add plugin**. Installed manifests are saved in SharedPreferences (`hostedPlugins.installed`, beside dbscope's other settings) with the URL they came from, so their kinds register at startup without the network. Each is then re-fetched: a failure or a changed `id` keeps the saved copy and shows a banner naming the plugin. File ▸ Hosted plugins… lists them with their problems and a Remove button; removing unregisters the kinds, and saved connections of those kinds stay but can't connect until the plugin is added again.
+
+**Limits.** Subwindows have no SharedPreferences, so hosted kinds connect from the main window only.
 
 ## Portable connection links (`.dbscopeconn`)
 

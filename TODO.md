@@ -42,6 +42,46 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
+### **[P2]** Let hosted-plugin connection kinds connect from subwindows
+
+- **Where.** `packages/dbscope_hosted_plugins/lib/src/hosted_plugin_loader.dart` (`start`), `lib/main.dart` (subwindow startup).
+- **Why.** Subwindows have no SharedPreferences, so the loader can't read the installed manifests there and registers no hosted kinds. A hosted connection opened from a second window fails with "No connection-kind plugin registered". Fix by serving the installed list from the host over RPC, the way passwords reach subwindows.
+- **Effort.** `<4h`
+- **Blocker.** none
+- **Noticed.** 2026-12-09, while building hosted plugins.
+
+### **[P3]** Share one hosted-plugin refresh between windows and the server
+
+- **Where.** `packages/dbscope_hosted_plugins/lib/src/hosted_connection_kind.dart` (`_usableSession`).
+- **Why.** The server's `ConnectionService` and each window's `ConnectionRegistry` open their own connection and each refreshes an expiring session by itself. If two refresh at once against a publisher that rotates refresh tokens, the second one's token is already spent and that window asks the user to sign in again. One refresh per profile at a time (through the host) would avoid the extra prompt.
+- **Effort.** `<4h`
+- **Blocker.** none
+- **Noticed.** 2026-12-09, while building hosted plugins.
+
+### **[P3]** Read column-level grants, not only table-level ones
+
+- **Where.** `lib/catalog/schema_catalog.dart` (`tablePrivileges`, the `has_table_privilege` filter in `_listTablesRaw`).
+- **Why.** A login with SELECT or UPDATE on some columns only (`GRANT SELECT (a, b) ON t`) has no table-level privilege, so the table is hidden and edits are refused, although Postgres would allow part of it. `has_column_privilege` per column would show those tables with the allowed columns.
+- **Effort.** `<1d`
+- **Blocker.** none
+- **Noticed.** 2026-12-09, while adding database-privilege checks.
+
+### **[P3] [SIMPLE]** Delete the unused `TableLoadResult.canInsert` / `canDelete`
+
+- **Where.** `lib/query/runner.dart:99-100`.
+- **Why.** Nothing reads them; insert and delete permission come from `writeRulesFor` (`lib/db/write_rules.dart`). Two answers to one question invite someone to use the wrong one.
+- **Effort.** `<15min`
+- **Blocker.** none
+- **Noticed.** 2026-12-09, while adding database-privilege checks.
+
+### **[P3]** Describe command-line auto-connect without naming one consuming project
+
+- **Where.** `docs/architecture.md`, "Command-line auto-connect (`DBSCOPE_AUTO_*`)".
+- **Why.** The section names a specific downstream project and its script paths. dbscope is a general open-source tool; the doc should describe the `DBSCOPE_AUTO_*` contract and say that a launcher script sets them, without pointing at paths that don't exist in this repo.
+- **Effort.** `<15min`
+- **Blocker.** none
+- **Noticed.** 2026-12-09, while documenting hosted plugins.
+
 ### **[P2]** Find out whether the release build still needs `disable-library-validation`
 
 - **Where.** `macos/Runner/Release.entitlements` (`com.apple.security.cs.disable-library-validation`)
