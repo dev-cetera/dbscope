@@ -60,13 +60,13 @@ rg -n '\[SIMPLE\]' TODO.md
 - **Blocker.** a format design for both (manifest kinds beyond connections; the capabilities shape), agreed with the owner.
 - **Noticed.** 2026-12-10, owner direction relayed while building foreign-key pickers.
 
-### **[P1]** Build the reference picker widget (foreign-key choices) once the owner picks a design
+### **[P2]** Reference picker: link tables, the row dialog and the inspector
 
-- **Where.** `lib/grid/pg_grid_adapters.dart` (`EditPolicyCellEditor`), `lib/grid/inputs/column_input.dart`, the row dialog and `PropertyInspector`; core in `lib/catalog/column_reference.dart`, `lib/catalog/link_table.dart`, `lib/query/reference_choices.dart`, `lib/db/reference_selection.dart` (see `docs/architecture.md` "Reference pickers").
-- **Why.** The metadata, paged choice query and NULL/array writes are built and tested; nothing shows them yet. Still to do with the widget: pass `foreignKeys` into the cell editor, show the label beside the key on read-only connections (`lookup`), load a link table's current rows paged and write its add/remove diff, and refuse an empty-string key in `OneReference` on a nullable column (`CellEditor.parseValue`'s `nullIfBlank` would turn it into NULL).
+- **Where.** `lib/grid/reference/` (the grid popover, built), `lib/catalog/link_table.dart` (`linkTableRelations`, `diffLinkKeys`, built and tested), the row dialog and `PropertyInspector`.
+- **Why.** The grid's popover covers foreign-key and `link`-declared array columns. Not yet: a link table's multi choice on the parent row (load its current rows paged, write the add/remove diff as inserts and deletes), the picker in the row dialog and the inspector, and an empty-string key on a nullable column (`CellEditor.parseValue`'s `nullIfBlank` turns `OneReference('')` into NULL; it should be refused or written as `''`).
 - **Effort.** `<1d`.
-- **Blocker.** the owner's pick of the picker design (single, multi, none).
-- **Noticed.** 2026-12-10, while building the foreign-key choice core.
+- **Blocker.** none.
+- **Noticed.** 2026-12-10, while building the grid picker.
 
 ### **[P3]** Load PGlite's non-contrib extensions (pgvector and the like) when a database uses them
 
