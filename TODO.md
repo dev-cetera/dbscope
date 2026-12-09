@@ -42,6 +42,14 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
+### **[P3] [SIMPLE]** Clear the analyzer infos and format drift already on `main`
+
+- **Where.** `packages/dbscope_pg_core/test/pg_geometry_text_test.dart` (15 infos), `packages/dbscope_pg_core/test/pg_type_names_test.dart` (7); `dart format` would change 10 files under `lib/` and `test/` (`lib/connection/registry.dart`, `lib/main.dart`, `lib/table/table_tab_view.dart`, …).
+- **Why.** `fvm flutter analyze` reports 22 issues and `dart format --set-exit-if-changed lib test` fails on files nobody touched, so a branch's own checks can't come out clean.
+- **Effort.** `<15min`.
+- **Blocker.** none.
+- **Noticed.** 2026-12-10, while running checks for feat/fk-dropdowns.
+
 ### **[P2]** Hosted plugins: every plugin kind from an endpoint, and capabilities that carry the caller's powers (owner direction, plan only)
 
 - **Where.** `packages/dbscope_hosted_plugins/`, `docs/architecture.md` "Hosted plugins".
