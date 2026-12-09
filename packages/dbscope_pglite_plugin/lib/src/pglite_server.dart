@@ -16,6 +16,10 @@ const _kStartTimeout = Duration(seconds: 90);
 /// folder to disk) before it is killed.
 const _kStopTimeout = Duration(seconds: 10);
 
+/// How long asking for unsaved edits may take. PGlite answers between
+/// statements, so a long one running holds the answer up.
+const _kUnsavedTimeout = Duration(seconds: 3);
+
 /// A running PGlite server: the Postgres port to connect to, and the control
 /// port that makes dumps. Both are on 127.0.0.1.
 class PgliteServer {
@@ -55,6 +59,34 @@ class PgliteServer {
       if (response.statusCode != HttpStatus.ok) {
         throw PgliteException("PGlite couldn't save the dump: ${_errorOf(body)}");
       }
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Whether a dump source holds edits no dump has saved yet (a data folder
+  /// never does). Throws [PgliteException] when PGlite can't tell, for
+  /// instance while a long statement runs.
+  Future<bool> hasUnsavedEdits() => _askUnsaved().timeout(
+    _kUnsavedTimeout,
+    onTimeout: () => throw const PgliteException(
+      "PGlite didn't say whether there are unsaved edits in time (a statement may still be running).",
+    ),
+  );
+
+  Future<bool> _askUnsaved() async {
+    final client = HttpClient();
+    try {
+      final request = await client.get('127.0.0.1', controlPort, '/unsaved');
+      request.headers.set('x-dbscope-token', token);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode != HttpStatus.ok) {
+        throw PgliteException(
+          "PGlite couldn't tell whether there are unsaved edits: ${_errorOf(body)}",
+        );
+      }
+      return (jsonDecode(body) as Map<String, Object?>)['unsaved']! as bool;
     } finally {
       client.close(force: true);
     }

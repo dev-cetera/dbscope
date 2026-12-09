@@ -67,6 +67,12 @@ class ConnectionRegistry extends ChangeNotifier {
   /// Whether [profileId]'s connection is open in this window.
   bool isConnectedFor(String profileId) => _states[profileId]?.isConnected ?? false;
 
+  /// Every profile with an open connection in this window.
+  List<String> get openConnectionIds => [
+    for (final MapEntry(key: id, value: state) in _states.entries)
+      if (state.isConnected) id,
+  ];
+
   /// Whether [profileId]'s connection is in read-only mode.
   bool isReadOnlyFor(String profileId) => _states[profileId]?.effectiveReadOnly ?? false;
 

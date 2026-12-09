@@ -14,6 +14,10 @@ dependencies:
   crypto: ^3.0.7
   dbscope:
     path: ../..
+  # The Postgres path PGlite is reached through (PostgresExecutor and the
+  # connection opener).
+  dbscope_postgres_plugin:
+    path: ../dbscope_postgres_plugin
   file_selector: ^1.1.0
   flutter:
     sdk: flutter

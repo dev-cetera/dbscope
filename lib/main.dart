@@ -19,6 +19,7 @@ import 'app.dart';
 import 'code/code_editor_payload.dart';
 import 'code/code_editor_subwindow.dart';
 import 'connection/auto_connect.dart';
+import 'connection/close_prompt.dart';
 import 'connection/registry.dart';
 import 'firebase_options.dart';
 import 'meta/meta_plugin.dart';
@@ -196,11 +197,20 @@ class _HostQuitHook extends WidgetsBindingObserver {
 
   @override
   Future<ui.AppExitResponse> didRequestAppExit() async {
+    if (!await _mayCloseConnectionsOnQuit()) return ui.AppExitResponse.cancel;
     await _quitStep('save open tabs', AppState.instance.flushTabs);
     await _quitStep('close connections', ConnectionRegistry.instance.disconnectAll);
     await _quitStep('stop the backend', host.dispose);
     return ui.AppExitResponse.exit;
   }
+}
+
+/// Asks before quitting closes a connection with unsaved edits. Quitting goes
+/// ahead when this window shows no UI to ask in.
+Future<bool> _mayCloseConnectionsOnQuit() async {
+  final context = appNavigatorKey.currentState?.overlay?.context;
+  if (context == null) return true;
+  return mayCloseConnections(context, ConnectionRegistry.instance.openConnectionIds);
 }
 
 /// Longest one quit step may take. Closing a connection to a database that
@@ -265,6 +275,7 @@ void _registerPlugins() {
 class _SubwindowQuitHook extends WidgetsBindingObserver {
   @override
   Future<ui.AppExitResponse> didRequestAppExit() async {
+    if (!await _mayCloseConnectionsOnQuit()) return ui.AppExitResponse.cancel;
     await _quitStep('close connections', ConnectionRegistry.instance.disconnectAll);
     return ui.AppExitResponse.exit;
   }

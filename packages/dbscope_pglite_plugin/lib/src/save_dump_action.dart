@@ -18,20 +18,26 @@ Future<void> saveActivePgliteDumpAs(BuildContext context) async {
     showToast(context, 'Connect to a PGlite database first.');
     return;
   }
-  final source = executor.source;
+  try {
+    final saved = await saveDumpAs(executor);
+    if (saved != null && context.mounted) showToast(context, 'Saved to $saved');
+  } on Object catch (e) {
+    if (context.mounted) showToast(context, "Couldn't save the dump: $e");
+  }
+}
+
+/// Asks where to save [executor]'s database as a dump and saves it there.
+/// The saved path, or null when the person backed out of the save panel.
+Future<String?> saveDumpAs(PgliteExecutor executor) async {
   final location = await getSaveLocation(
-    suggestedName: suggestedDumpName(source),
+    suggestedName: suggestedDumpName(executor.source),
     acceptedTypeGroups: const [
       XTypeGroup(label: 'PGlite dump', extensions: ['tar.gz', 'tgz']),
     ],
   );
-  if (location == null) return;
-  try {
-    await executor.lease.server.saveDump(location.path);
-    if (context.mounted) showToast(context, 'Saved to ${location.path}');
-  } on Object catch (e) {
-    if (context.mounted) showToast(context, "Couldn't save the dump: $e");
-  }
+  if (location == null) return null;
+  await executor.lease.server.saveDump(location.path);
+  return location.path;
 }
 
 /// `app-edited.tar.gz` for a dump called `app.tar.gz`, so the save panel

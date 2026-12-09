@@ -3,7 +3,9 @@
 // and edits through it, and keeps the edit after it closes. Two connections
 // share one server; closing the last one stops the Node process, frees its
 // port and removes its lock. A dump opens in memory: edits never touch the
-// dump, and Save as writes a new dump that has them.
+// dump, and Save as writes a new dump that has them. A dump reports unsaved
+// edits from its first write until a save (reads don't count); a data folder
+// never does.
 //
 // Needs Node.js 20+ with npm and the internet (the first run installs the
 // pinned PGlite releases). Skipped when Node isn't found, like the live
@@ -16,11 +18,11 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/db/executor.dart';
-import 'package:dbscope/db/postgres_executor.dart';
 import 'package:dbscope_pglite_plugin/dbscope_pglite_plugin.dart';
 import 'package:dbscope_pglite_plugin/src/node_tools.dart';
 import 'package:dbscope_pglite_plugin/src/pglite_runtime.dart';
 import 'package:dbscope_pglite_plugin/src/postgres_major.dart';
+import 'package:dbscope_postgres_plugin/dbscope_postgres_plugin.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Makes a PGlite data folder with one table, run with a major's install.
@@ -121,6 +123,7 @@ Future<void> main() async {
         );
         expect(update.affectedRows, 1);
         expect(await _names(first), ['Rex', 'Max']);
+        expect(await first.hasUnsavedWork(), isFalse, reason: 'a folder is written as it goes');
 
         await first.close();
         expect(_processRuns(server.pid!), isTrue, reason: 'second connection still open');
@@ -160,9 +163,13 @@ Future<void> main() async {
 
         final dumpSource = PgliteSource(kind: PgliteSourceKind.dump, path: original);
         final dump = (await plugin.open(_profile(dumpSource))).executor as PgliteExecutor;
+        await _names(dump);
+        expect(await dump.hasUnsavedWork(), isFalse, reason: 'reads change nothing');
         await dump.execute("INSERT INTO pets VALUES (3, 'Bo')");
+        expect(await dump.hasUnsavedWork(), isTrue);
         final saved = '${temp.path}/pg$major-edited.tar.gz';
         await dump.lease.server.saveDump(saved);
+        expect(await dump.hasUnsavedWork(), isFalse, reason: 'saved');
         await dump.close();
 
         expect(_hashOf(original), originalHash, reason: 'the dump itself is never written');

@@ -5,6 +5,7 @@ import 'package:widgets/widgets.dart';
 
 import '../ai/settings_dialog.dart';
 import '../catalog/dbml_export_flow.dart';
+import '../connection/close_prompt.dart';
 import '../connection/connection_link_flow.dart';
 import '../connection/connection_picker.dart';
 import '../connection/registry.dart';
@@ -287,7 +288,11 @@ class _MenuActions {
           MenuItemSpec(label: 'Toggle read-only', onSelected: _toggleReadOnly),
           MenuItemSpec(
             label: 'Disconnect',
-            onSelected: () async => registry.disconnect(),
+            onSelected: () async {
+              if (await mayCloseConnections(context, [registry.activeId])) {
+                await registry.disconnect();
+              }
+            },
           ),
           ..._contributionsFor('Connection'),
         ],

@@ -142,6 +142,7 @@ class _ConnectionPicker extends StatelessWidget {
           await registry.updateProfile(edited);
           if (!context.mounted) return;
           if (registry.activeId == edited.id) {
+            if (!await mayCloseConnections(context, [edited.id])) return;
             await registry.killConnection(edited.id);
             if (!context.mounted) return;
             await registry.connectActive(context: context);
@@ -157,12 +158,14 @@ class _ConnectionPicker extends StatelessWidget {
           confirmLabel: 'Remove',
           destructive: true,
         );
-        if (ok) {
+        if (ok && context.mounted && await mayCloseConnections(context, [target.id])) {
           await registry.removeProfile(target.id);
           AppState.instance.closeTabsForConnection(target.id);
         }
       case _ActionKind.disconnect:
-        await registry.disconnect();
+        if (await mayCloseConnections(context, [registry.activeId])) {
+          await registry.disconnect();
+        }
       case _ActionKind.toggleRo:
         final target = registry.profileById(action.id!);
         if (target == null) return;

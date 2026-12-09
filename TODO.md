@@ -42,14 +42,6 @@ rg -n '\[SIMPLE\]' TODO.md
 
 <!-- New entries go here, newest first. -->
 
-### **[P2]** Ask before closing a PGlite dump connection that has unsaved edits
-
-- **Where.** `packages/dbscope_pglite_plugin/lib/src/executor.dart` (`PgliteExecutor.close`), `packages/dbscope_pglite_plugin/lib/src/save_dump_action.dart`.
-- **Why.** Edits to a dump live in the PGlite server's memory until File ▸ Save PGlite dump as…. Disconnecting or quitting stops the server and drops them without a word; the dialog's help line is the only warning. Tracking whether anything was written since the last save would let dbscope offer "Save as…" first.
-- **Effort.** `<4h`.
-- **Blocker.** none.
-- **Noticed.** 2026-12-09, while building the PGlite plugin.
-
 ### **[P3]** Load PGlite's non-contrib extensions (pgvector and the like) when a database uses them
 
 - **Where.** `packages/dbscope_pglite_plugin/js/pglite_server.mjs` (`contribExtensions`).

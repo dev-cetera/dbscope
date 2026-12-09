@@ -21,9 +21,10 @@
 //   quit or crashed), or on SIGTERM / SIGINT / SIGHUP. Stopping closes the
 //   database (a data directory is flushed to disk) and removes the lock.
 // - Control (HTTP on controlPort, every request carries the token in
-//   `x-dbscope-token`): `GET /health`, and `POST /dump {"path"}` which writes
-//   the database as a dumpDataDir() tarball to a temp file beside `path`, then
-//   renames it over `path`.
+//   `x-dbscope-token`): `GET /health`; `GET /unsaved`, which says whether a
+//   dump source holds edits no dump has saved yet (`{"unsaved"}`); and
+//   `POST /dump {"path"}`, which writes the database as a dumpDataDir()
+//   tarball to a temp file beside `path`, then renames it over `path`.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -149,6 +150,17 @@ async function openDatabase() {
   return PGlite.create({ loadDataDir: new Blob([bytes]), extensions });
 }
 
+/// The first transaction id not yet started. Every committed write takes a
+/// new one, so a value that moved since the last save means edits a dump
+/// doesn't hold yet. (Reads and read-only transactions never move it.)
+async function nextTransactionId(db) {
+  const result = await db.query('SELECT pg_snapshot_xmax(pg_current_snapshot())::text AS xmax');
+  return result.rows[0].xmax;
+}
+
+/// [nextTransactionId] when the database was loaded or last saved as a dump.
+let savedAt;
+
 function startControl(db, token) {
   const control = createServer(async (request, response) => {
     const reply = (status, body) => {
@@ -160,6 +172,11 @@ function startControl(db, token) {
       if (request.method === 'GET' && request.url === '/health') {
         return reply(200, { source: args.source, path: sourcePath });
       }
+      if (request.method === 'GET' && request.url === '/unsaved') {
+        // A data directory writes every edit to disk, so it never has any.
+        const unsaved = args.source === 'dump' && (await nextTransactionId(db)) !== savedAt;
+        return reply(200, { unsaved });
+      }
       if (request.method === 'POST' && request.url === '/dump') {
         let raw = '';
         for await (const chunk of request) raw += chunk;
@@ -167,11 +184,13 @@ function startControl(db, token) {
         if (typeof target !== 'string' || !path.isAbsolute(target)) {
           return reply(400, { error: 'path must be an absolute file path' });
         }
+        const before = await nextTransactionId(db);
         const dump = await db.dumpDataDir('gzip');
         const bytes = Buffer.from(await dump.arrayBuffer());
         const temp = `${target}.dbscope-${randomBytes(4).toString('hex')}.tmp`;
         await fs.writeFile(temp, bytes);
         await fs.rename(temp, target);
+        savedAt = before;
         return reply(200, { path: target, bytes: bytes.length });
       }
       return reply(404, { error: 'not found' });
@@ -220,6 +239,7 @@ async function stop(exitCode) {
 
 try {
   db = await openDatabase();
+  savedAt = await nextTransactionId(db);
   socketServer = new PGLiteSocketServer({ db, host: '127.0.0.1', port: 0, maxConnections: MAX_CONNECTIONS });
   await socketServer.start();
   control = await startControl(db, token);
