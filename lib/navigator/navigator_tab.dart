@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../catalog/schema_catalog.dart';
+import '../catalog/table_privileges.dart';
 import '../db/edit_policy.dart';
 import '../grid/data_grid.dart';
 import '../query/pager.dart';
@@ -64,6 +65,9 @@ class RowListStep extends NavStep {
   List<String> pkColumns = const [];
   Set<String> indexedColumns = const {};
   List<EditPolicy> editPolicies = const [];
+
+  /// What the database login may do with the table; set when the step loads.
+  TablePrivileges privileges = TablePrivileges.all;
   var catalogLoaded = false;
 
   /// Live grid state.
@@ -116,6 +120,9 @@ class RowDetailStep extends NavStep {
   Map<String, Object?>? row;
   List<ColumnInfo> columns = const [];
   List<EditPolicy> editPolicies = const [];
+
+  /// What the database login may do with the table; set when the step loads.
+  TablePrivileges privileges = TablePrivileges.all;
   var isLoading = false;
   String? error;
 

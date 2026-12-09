@@ -359,6 +359,7 @@ class _LinkedTabViewState extends State<LinkedTabView> {
         pkColumns: primaryKey,
         pkValues: values,
       );
+      final privileges = await catalog.tablePrivileges(ref.schema, ref.table);
       if (!mounted) return;
       // The preview may have been replaced or cleared while we awaited —
       // discard this load so we don't paint stale data over a newer one.
@@ -370,6 +371,7 @@ class _LinkedTabViewState extends State<LinkedTabView> {
         table: ref.table,
         columns: columns,
         pkColumns: primaryKey,
+        privileges: privileges,
       );
       ref.row = row;
       ref.isLoading = false;
@@ -521,6 +523,7 @@ class _LinkedTabViewState extends State<LinkedTabView> {
         pkColumns: primaryKey,
         pkValues: values,
       );
+      final privileges = await catalog.tablePrivileges(node.schema, node.table);
       if (!mounted) return;
       node.columns = columns;
       node.editPolicies = buildEditPolicies(
@@ -529,6 +532,7 @@ class _LinkedTabViewState extends State<LinkedTabView> {
         table: node.table,
         columns: columns,
         pkColumns: primaryKey,
+        privileges: privileges,
       );
       node.row = row;
       node.rowLabel = _metaRowLabel(node.schema, node.table, row);

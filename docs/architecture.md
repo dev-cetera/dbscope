@@ -273,6 +273,15 @@ User-facing reference: README "Schema metadata". The shape of the code:
 - `tool/meta_to_sql.dart` reuses `MetaWriter` through a recording executor, so the CLI and the app write identical SQL. `test/meta_live_pg_test.dart` runs every query/check/chart/action of a real database's metadata (skipped unless `DBSCOPE_LIVE_PG` is set).
 - Gotcha that cost a hang: `future.whenComplete(() => map.remove(key))` returns the removed future, and `whenComplete` waits on it — a load that waits on itself. Use a block body.
 
+## Database privileges (any Postgres connection)
+
+Schema metadata is dbscope's own access layer; the database login's privileges are Postgres's. Both apply, on every Postgres-speaking connection (direct, Cloud SQL, pg-proxy, hosted plugins), so a least-privileged login gets a clear read-only view instead of "permission denied" errors.
+
+- **Hidden, not greyed.** `SchemaCatalog.listTables` keeps only tables where `has_table_privilege(…, 'SELECT')` is true, the same way metadata access control hides a table at `none`. Every view that lists tables reads the catalog, so the sidebar, Schema view, Navigator, DBML export and AI context agree.
+- **Read-only with a reason.** `SchemaCatalog.tablePrivileges` (`lib/catalog/table_privileges.dart`) reads SELECT / INSERT / UPDATE / DELETE when a table, Navigator step or Linked card loads, and is passed into the two choke points: `buildEditPolicies` (no UPDATE → every column read-only, `readOnlyReason` says why) and `writeRulesFor` (no INSERT / no DELETE → `whyNoInsert` / `whyNoDelete`; a soft delete is an UPDATE, so it needs UPDATE). The table grid shows `TablePrivileges.notice` as a banner and disables Insert.
+- SQLite has no privileges: `tablePrivileges` answers `TablePrivileges.all` without a query.
+- Column-level grants are not read: a table needs table-level SELECT to be listed.
+
 ## SQL safety invariants
 
 These are non-negotiable; the plan covers them and the codebase enforces them:

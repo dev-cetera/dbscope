@@ -1,5 +1,6 @@
 import '../catalog/pg_type.dart';
 import '../catalog/schema_catalog.dart';
+import '../catalog/table_privileges.dart';
 import '../connection/profile.dart';
 import '../db/edit_policies.dart';
 import '../db/edit_policy.dart';
@@ -33,6 +34,7 @@ class TableLoadResult {
     required this.pkColumns,
     required this.indexedColumns,
     required this.editPolicies,
+    required this.privileges,
     required this.pager,
     required this.firstRows,
     required this.elapsed,
@@ -50,6 +52,9 @@ class TableLoadResult {
   final List<String> pkColumns;
   final Set<String> indexedColumns;
   final List<EditPolicy> editPolicies;
+
+  /// What the database login may do with this table (`has_table_privilege`).
+  final TablePrivileges privileges;
   final KeysetPager pager;
   final List<List<Object?>> firstRows;
   final Duration elapsed;
@@ -141,17 +146,19 @@ class TableLoader {
       );
     }
     final catalog = SchemaCatalog(conn);
-    // The three catalog queries are independent. Fire them in parallel so
+    // The catalog queries are independent. Fire them in parallel so
     // we pay one pipelined round-trip for the lot instead of three serial
     // ones — biggest win on a high-latency / remote DB.
     final catalogResults = await Future.wait<Object>([
       catalog.listColumns(schema, table),
       catalog.primaryKey(schema, table),
       catalog.indexedColumns(schema, table),
+      catalog.tablePrivileges(schema, table),
     ]);
     final columns = catalogResults[0] as List<ColumnInfo>;
     final primaryKeyColumns = catalogResults[1] as List<String>;
     final indexed = catalogResults[2] as Set<String>;
+    final privileges = catalogResults[3] as TablePrivileges;
     final columnNames = {for (final column in columns) column.name};
     final maskedNames = {
       for (final column in columns)
@@ -209,6 +216,7 @@ class TableLoader {
       table: table,
       columns: columns,
       pkColumns: primaryKeyColumns,
+      privileges: privileges,
       connectionReadOnly: connectionReadOnly,
     );
 
@@ -225,6 +233,7 @@ class TableLoader {
       pkColumns: primaryKeyColumns,
       indexedColumns: indexed,
       editPolicies: policies,
+      privileges: privileges,
       pager: pager,
       firstRows: first.rows,
       elapsed: stopwatch.elapsed,

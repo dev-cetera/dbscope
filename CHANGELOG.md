@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-09
+
+- Postgres connections respect the login's own privileges: tables it can't SELECT are hidden, and the grid is read-only with a plain reason where it lacks UPDATE, INSERT or DELETE (2026-12-09)
+
 ## 2026-11-03
 
 - New users now get a welcome dialog on first launch (web and desktop) explaining how to connect and what to try; reopen it from Help ▸ Welcome… (2026-11-03)
