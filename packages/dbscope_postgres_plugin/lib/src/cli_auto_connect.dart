@@ -27,7 +27,7 @@ import 'cloudsql/cloudsql_config.dart';
 /// `DBSCOPE_AUTO_ASSIGN_IP` (default `true`) tune the proxy.
 ///
 /// The returned profile has a **stable id** derived from the connection's
-/// own identity (host/port/database/username), so re-running `start_dbscope.sh`
+/// own identity (host/port/database/username), so re-running the start script
 /// updates the same saved profile instead of piling up a fresh one in the
 /// picker every launch.
 ///

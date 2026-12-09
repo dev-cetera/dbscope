@@ -2,7 +2,7 @@
 // the `dbscope` metadata tables loaded. Skipped unless DBSCOPE_LIVE_PG is
 // set, so the normal suite never needs a database:
 //
-//   DBSCOPE_LIVE_PG=1 PGHOST=localhost PGUSER=user PGDATABASE=compledo \
+//   DBSCOPE_LIVE_PG=1 PGHOST=localhost PGUSER=user PGDATABASE=postgres \
 //     DBSCOPE_LIVE_IDENTITY=you@example.com \
 //     fvm flutter test test/meta_live_pg_test.dart
 //

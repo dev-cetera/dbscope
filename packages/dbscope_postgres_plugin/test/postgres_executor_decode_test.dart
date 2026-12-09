@@ -46,14 +46,14 @@ void main() {
     test('binary UndecodedBytes for non-bytea OID → decoded String', () {
       // Custom domains, citext, and any other type without a registered codec
       // come back as binary UndecodedBytes — but the bytes are still UTF-8.
-      final bytes = Uint8List.fromList(utf8.encode('robmllze@gmail.com'));
+      final bytes = Uint8List.fromList(utf8.encode('someone@example.com'));
       final undecoded = pg.UndecodedBytes(
         typeOid: 0,
         isBinary: true,
         bytes: bytes,
         encoding: utf8,
       );
-      expect(PostgresExecutor.decodeValue(undecoded), 'robmllze@gmail.com');
+      expect(PostgresExecutor.decodeValue(undecoded), 'someone@example.com');
     });
 
     test(r'bytea (OID 17) → PG-canonical \x hex string', () {

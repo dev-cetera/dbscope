@@ -17,17 +17,17 @@ void main() {
   ConnectionProfile sampleProfile() => ConnectionProfile(
     id: 'fixed-id-123',
     kind: 'cloudsql',
-    name: 'compledo prod',
+    name: 'example prod',
     host: '127.0.0.1',
     port: 9480,
-    database: 'compledo',
+    database: 'example',
     username: 'app',
     password: 'super-secret-p@ss w0rd',
     readOnly: true,
     extra: const {
-      'instanceConnectionName': 'compledo-prod:australia-southeast1:compledo-db-prod',
-      'gcpProject': 'compledo-prod',
-      'instanceName': 'compledo-db-prod',
+      'instanceConnectionName': 'example-prod:australia-southeast1:example-db-prod',
+      'gcpProject': 'example-prod',
+      'instanceName': 'example-db-prod',
       'localPort': 9480,
       'assignPublicIp': true,
     },
@@ -47,12 +47,12 @@ void main() {
     expect(decoded.password, profile.password);
     expect(decoded.id, profile.id);
     expect(decoded.kind, 'cloudsql');
-    expect(decoded.database, 'compledo');
+    expect(decoded.database, 'example');
     expect(decoded.username, 'app');
     expect(decoded.readOnly, isTrue);
     expect(
       decoded.extra['instanceConnectionName'],
-      'compledo-prod:australia-southeast1:compledo-db-prod',
+      'example-prod:australia-southeast1:example-db-prod',
     );
   });
 

@@ -1,14 +1,13 @@
 # The strict analyzer bar for every Dart package in this repo.
 #
-# dbscope is its own repo: this is a copy of the strict bar used by compledo
-# (compledo/analysis_options.yaml). Packages under packages/ include it.
+# The strict bar for this repo. Packages under packages/ include it.
 #
 # How this list was built (2026-10-12): every rule the Dart linter ships
 # (https://dart.dev/tools/linter-rules/all) is listed below, on or off. The
 # baseline is very_good_analysis, the strictest widely used curated set, plus
 # the remaining official rules that do not contradict another rule or a
 # documented house convention. Every rule that is OFF says why (the
-# house conventions cited are compledo's, which dbscope follows).
+# house conventions cited are dbscope's own).
 #
 # Listing rules as `name: true/false` (never the `- name` list form) keeps one
 # merge style, so a package file can switch a single rule off.
@@ -238,7 +237,7 @@ linter:
     prefer_generic_function_type_aliases: true
     prefer_if_elements_to_conditional_expressions: true
     prefer_if_null_operators: true
-    # Off, as in compledo's root analysis_options.yaml: it now demands
+    # Off: it now demands
     # `{required this._x}` for a private field set from a named parameter,
     # the experimental private-named-parameters feature, which older SDKs and
     # IDEs refuse. Named private fields take `Type x` and an `_x = x`
