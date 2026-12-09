@@ -89,7 +89,9 @@ endpoint, documented in dbscope's `docs/architecture.md`) receives
 an `Authorization` header on a WebSocket, so the token travels in this
 first frame on every platform. Everything after `ready` is identical. This
 proxy binary does not read `token`: it always needs the database
-credentials.
+credentials. In dbscope, a pg-proxy connection whose "Sign in with" is
+*Access token* (`extra.signIn: "accessToken"`, the token kept as the
+connection's password) opens this way.
 
 
 `rowCapMode` says how `maxRows` is enforced. `readAndDrop` (the default) runs

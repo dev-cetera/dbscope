@@ -179,6 +179,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  dbscope_quick_connect:
+    dependency: transitive
+    description:
+      path: "../dbscope_quick_connect"
+      relative: true
+    source: path
+    version: "0.1.0"
   dbscope_row_cap:
     dependency: transitive
     description:
