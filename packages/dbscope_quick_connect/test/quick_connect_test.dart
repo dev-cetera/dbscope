@@ -170,7 +170,7 @@ void main() {
     await harness.quickConnect.connectAtLaunch(_address.toString());
     expect(
       harness.quickConnect.problem.value,
-      'Quick connect: This account may not query the database.',
+      "Quick connect: The connection's provider refused: This account may not query the database.",
     );
     harness.quickConnect.dismissProblem();
     expect(harness.quickConnect.problem.value, isNull);

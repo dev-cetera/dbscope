@@ -80,7 +80,10 @@ void main() {
     await _openDialog(tester, setup.quickConnect);
 
     await _connect(tester, '127.0.0.1:5000/secret/offer');
-    expect(find.text('This account may not query the database.'), findsOneWidget);
+    expect(
+      find.text("The connection's provider refused: This account may not query the database."),
+      findsOneWidget,
+    );
     expect(find.text('Quick connect'), findsOneWidget);
     expect(setup.target.connected, isEmpty);
   });

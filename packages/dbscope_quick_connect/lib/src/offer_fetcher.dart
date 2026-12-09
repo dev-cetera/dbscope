@@ -83,8 +83,8 @@ class QuickConnectFetcher {
   final http.Client _client;
 
   /// GETs the offer at [address] and returns its decoded JSON. A refusal
-  /// (any answer but 200) becomes the tool's own sentence when it sent one
-  /// as `{"error": "…"}`.
+  /// (any answer but 200) that carries a sentence (`{"error": "…"}`) is
+  /// shown as the provider's words, never as dbscope's own advice.
   Future<Object?> fetch(Uri address) async {
     checkOfferAddress(address);
     final where = address.hasPort ? '${address.host}:${address.port}' : address.host;
@@ -117,7 +117,7 @@ class QuickConnectFetcher {
     final json = _decodeJson(response);
     if (response.statusCode != 200) {
       if (json case {kOfferErrorKey: final String sentence} when sentence.trim().isNotEmpty) {
-        throw QuickConnectException(sentence.trim());
+        throw QuickConnectException("The connection's provider refused: ${sentence.trim()}");
       }
       throw QuickConnectException('$where answered HTTP ${response.statusCode}.');
     }
