@@ -158,10 +158,12 @@ Future<void> main(List<String> args) async {
   // persisted session.
   AppState.instance.enableTabPersistence();
   AppState.instance.restorePersistedTabs();
-  // A launch that names a connection in the environment (a project's start
-  // script setting DBSCOPE_AUTO_*, a tool setting a quick connect address)
-  // wins over whatever connection was last open in the GUI.
-  final startupConnection = AutoConnectRegistry.instance.openerFromEnvironment(processEnvironment());
+  // A launch that names a connection (a project's start script setting
+  // DBSCOPE_AUTO_*, a tool setting a quick connect address, or a web link
+  // carrying one) wins over whatever connection was last open in the GUI.
+  final startupConnection = AutoConnectRegistry.instance.openerForLaunch(
+    AppLaunch(environment: processEnvironment(), linkFragment: takeLaunchLinkFragment()),
+  );
   if (startupConnection != null) {
     // Don't await, for the same reason as the branch below.
     unawaited(startupConnection());

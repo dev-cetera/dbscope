@@ -51,6 +51,27 @@ void checkOfferAddress(Uri address) {
   }
 }
 
+/// Reads the quick connect address a web link carries in its fragment
+/// (`https://<dbscope>/#http://127.0.0.1:<port>/<secret>`). Stricter than
+/// [parseOfferAddress]: anyone can send a link, so a link may only point at
+/// a tool on this computer (`http://127.0.0.1` or `http://localhost`, the
+/// scheme written out), never at a server that would hand dbscope a
+/// connection of its choosing.
+Uri parseLaunchLinkAddress(String fragment) {
+  final address = Uri.tryParse(fragment.trim());
+  final host = address?.host.toLowerCase();
+  if (address == null ||
+      address.scheme != 'http' ||
+      address.userInfo.isNotEmpty ||
+      (host != '127.0.0.1' && host != 'localhost')) {
+    throw const QuickConnectException(
+      'The link can only connect through an address on this computer '
+      '(http://127.0.0.1 or http://localhost). Nothing was opened.',
+    );
+  }
+  return address;
+}
+
 /// Whether [host] is this computer.
 bool isLoopbackHost(String host) {
   final h = host.toLowerCase();
@@ -62,8 +83,8 @@ class QuickConnectFetcher {
   final http.Client _client;
 
   /// GETs the offer at [address] and returns its decoded JSON. A refusal
-  /// (any answer but 200) becomes the tool's own sentence when it sent one
-  /// as `{"error": "…"}`.
+  /// (any answer but 200) that carries a sentence (`{"error": "…"}`) is
+  /// shown as the provider's words, never as dbscope's own advice.
   Future<Object?> fetch(Uri address) async {
     checkOfferAddress(address);
     final where = address.hasPort ? '${address.host}:${address.port}' : address.host;
@@ -96,7 +117,7 @@ class QuickConnectFetcher {
     final json = _decodeJson(response);
     if (response.statusCode != 200) {
       if (json case {kOfferErrorKey: final String sentence} when sentence.trim().isNotEmpty) {
-        throw QuickConnectException(sentence.trim());
+        throw QuickConnectException("The connection's provider refused: ${sentence.trim()}");
       }
       throw QuickConnectException('$where answered HTTP ${response.statusCode}.');
     }

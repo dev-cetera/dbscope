@@ -63,14 +63,14 @@ void main() {
       expect(await fetcher.fetch(_address), {'dbscopeQuickConnectFormat': 1});
     });
 
-    test("shows the tool's own refusal", () async {
+    test("shows the provider's refusal as the provider's", () async {
       final fetcher = _answering(
         403,
         jsonEncode({'error': 'This account may not query the database.'}),
       );
       await expectLater(
         fetcher.fetch(_address),
-        _refusedWith('This account may not query the database.'),
+        _refusedWith("The connection's provider refused: This account may not query the database."),
       );
     });
 

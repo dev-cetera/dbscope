@@ -4,6 +4,7 @@
 
 ## 2026-12-10
 
+- The web build opens a Quick connect address carried in its link (#http://127.0.0.1:<port>/…, this computer only), taken out of the address bar first; Quick connect connections last for the session only (never saved or reopened); a provider's refusal is shown as the provider's (2026-12-10)
 - Foreign-key cells open a picker under the cell (search, None, labels, ticks for many, keyboard), show their row's label beside the key, and show a database refusal in place (2026-12-10)
 
 ## 2026-12-09

@@ -289,7 +289,9 @@ class ConnectionRegistry extends ChangeNotifier {
   Future<void> setActive(String? id, {BuildContext? context}) async {
     if (id == _activeId) return;
     _activeId = id;
-    if (id != null) {
+    // A session profile is gone at the next start, so it is never the one
+    // to reopen.
+    if (id != null && _states[id]?.profile.lifetime != ProfileLifetime.session) {
       UiPrefs.instance.setLastConnectionId(id);
     }
     notifyListeners();
@@ -319,7 +321,9 @@ class ConnectionRegistry extends ChangeNotifier {
     // connection first and connect again with the new settings.
     final existing = _states[profile.id];
     final reconnect =
-        existing != null && existing.isConnected && _connectionSettingsDiffer(existing.profile, profile);
+        existing != null &&
+        existing.isConnected &&
+        _connectionSettingsDiffer(existing.profile, profile);
     if (reconnect) {
       // Reconnecting closes the open connection, so it mustn't lose edits:
       // ask, and keep it open if the person says so. With nobody to ask,
@@ -327,7 +331,9 @@ class ConnectionRegistry extends ChangeNotifier {
       if (context != null && context.mounted) {
         if (!await mayCloseConnections(context, [profile.id])) return;
       } else if (await wouldLoseUnsavedWork(profile.id)) {
-        throw StateError('"${profile.name}" has unsaved edits, so it was not reopened with the new settings.');
+        throw StateError(
+          '"${profile.name}" has unsaved edits, so it was not reopened with the new settings.',
+        );
       }
     }
     await addProfile(profile);

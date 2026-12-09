@@ -34,7 +34,7 @@ ForeignKey _fk(String table, String fromColumn, String toTable) => ForeignKey(
   toColumn: 'key',
 );
 
-// compledo's role_permissions: two keys, plus columns with defaults.
+// A role_permissions table: two keys, plus columns with defaults.
 final _rolePermissions = TableSchema(
   columns: [
     _col('role_key'),

@@ -171,7 +171,7 @@ void main() {
     });
 
     test('never labels a key with itself', () {
-      // compledo's roles: the key column is `key`, and nothing else is an
+      // A roles table: the key column is `key`, and nothing else is an
       // obvious label.
       final label = chooseChoiceLabel(
         targetColumns: [

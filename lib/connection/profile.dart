@@ -4,6 +4,18 @@ import '../meta/meta_settings.dart';
 
 enum SslMode { disable, require, verifyFull }
 
+/// How long dbscope keeps a profile.
+enum ProfileLifetime {
+  /// Saved: in the picker after a restart, its password in the keychain.
+  saved,
+
+  /// This run of dbscope only: never written to disk or the keychain, and
+  /// never reopened at the next start. A quick connect offer is one, since
+  /// its secret is one-time by design and only the tool that served it can
+  /// give a new one.
+  session,
+}
+
 /// Default read-only guess for a profile created without an explicit flag:
 /// the name contains `prod`, `production`, `live` or `main` as a word of
 /// its own (`prod-db`, `My Live DB`, `main_replica`, `prod2`), not inside
@@ -124,6 +136,7 @@ class ConnectionProfile {
     Map<String, TableOverrides>? tableOverrides,
     this.metadata = MetadataSettings.defaults,
     this.forgetPassword = false,
+    this.lifetime = ProfileLifetime.saved,
   }) : id = id ?? const Uuid().v4(),
        readOnly = readOnly ?? readOnlyHeuristic.hasMatch(name),
        extra = Map<String, Object?>.unmodifiable(extra ?? const {}),
@@ -170,6 +183,13 @@ class ConnectionProfile {
       tenantFilter: TenantFilter.fromJson(json['tenantFilter']),
       tableOverrides: overrides,
       metadata: MetadataSettings.fromJson(json['metadata']),
+      // Written only for a session profile (between windows); a stored
+      // profile never carries it, because only saved ones are stored.
+      lifetime: switch (json['lifetime']) {
+        null => ProfileLifetime.saved,
+        final String name => ProfileLifetime.values.byName(name),
+        final other => throw FormatException('Profile lifetime is not a name: $other'),
+      },
     );
   }
 
@@ -207,6 +227,9 @@ class ConnectionProfile {
   /// password. An empty [password] alone means "keep the stored one",
   /// because profiles reach windows without their passwords.
   final bool forgetPassword;
+
+  /// Whether this profile outlives this run of dbscope.
+  final ProfileLifetime lifetime;
 
   /// Lookup overrides for a specific table. Returns an empty
   /// [TableOverrides] (all fields null) when none are set so callers
@@ -248,6 +271,7 @@ class ConnectionProfile {
     tableOverrides: tableOverrides ?? this.tableOverrides,
     metadata: metadata ?? this.metadata,
     forgetPassword: forgetPassword,
+    lifetime: lifetime,
   );
 
   /// Replace the overrides for one table key. Passing null removes the
@@ -284,5 +308,6 @@ class ConnectionProfile {
         for (final e in tableOverrides.entries) e.key: e.value.toJson(),
       },
     if (!metadata.isDefault) 'metadata': metadata.toJson(),
+    if (lifetime != ProfileLifetime.saved) 'lifetime': lifetime.name,
   };
 }

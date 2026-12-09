@@ -28,8 +28,8 @@ class PostgresPlugin extends DbscopePlugin {
     host.connections.register(const PostgresKindPlugin());
     host.jobs.register(CopyTableJob());
     host.driverValueTexts.register(id, pgGeometryText);
-    host.autoConnect.register(id, (environment) {
-      final profile = autoConnectProfileFromEnv(environment);
+    host.autoConnect.register(id, (launch) {
+      final profile = autoConnectProfileFromEnv(launch.environment);
       return profile == null ? null : connectProfileAtStartup(profile);
     });
   }

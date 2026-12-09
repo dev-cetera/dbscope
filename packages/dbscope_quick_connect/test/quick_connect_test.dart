@@ -7,12 +7,18 @@
 // - A connection the user closed is not renewed, and renewing stops.
 // - A renewal that fails, or that now offers a different connection,
 //   shows in [QuickConnect.problem]; so does a launch offer that fails.
+// - A web link's address connects the same way; one not on this computer
+//   is refused without a fetch, in [QuickConnect.problem].
+// - The launch opener reads the desktop variable or the web link, and
+//   answers nothing for a launch that names neither.
 // - An offer with no expiry is never renewed.
 
 import 'dart:convert';
 
+import 'package:dbscope/connection/auto_connect.dart';
 import 'package:dbscope_quick_connect/src/offer.dart';
 import 'package:dbscope_quick_connect/src/offer_fetcher.dart';
+import 'package:dbscope_quick_connect/src/plugin.dart';
 import 'package:dbscope_quick_connect/src/quick_connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -164,9 +170,78 @@ void main() {
     await harness.quickConnect.connectAtLaunch(_address.toString());
     expect(
       harness.quickConnect.problem.value,
-      'Quick connect: This account may not query the database.',
+      "Quick connect: The connection's provider refused: This account may not query the database.",
     );
     harness.quickConnect.dismissProblem();
     expect(harness.quickConnect.problem.value, isNull);
+  });
+
+  group('a web link', () {
+    test('connects the address in the fragment', () async {
+      final harness = _Harness([_offer()]);
+      await harness.quickConnect.connectFromLink(_address.toString());
+      expect(harness.fetches, 1);
+      expect(harness.target.connected.single.password, 'token-1');
+      expect(harness.quickConnect.problem.value, isNull);
+    });
+
+    for (final fragment in [
+      'https://example.com/secret',
+      'http://192.168.1.5:5000/secret',
+      'http://127.0.0.1.example.com/secret',
+      'http://user@127.0.0.1:5000/secret',
+      '127.0.0.1:5000/secret',
+      '/',
+    ]) {
+      test('refuses "$fragment" without fetching it', () async {
+        final harness = _Harness([]);
+        await harness.quickConnect.connectFromLink(fragment);
+        expect(harness.fetches, 0);
+        expect(harness.target.connected, isEmpty);
+        expect(
+          harness.quickConnect.problem.value,
+          'Quick connect: The link can only connect through an address on this computer '
+          '(http://127.0.0.1 or http://localhost). Nothing was opened.',
+        );
+      });
+    }
+
+    test('accepts localhost', () {
+      expect(
+        parseLaunchLinkAddress('http://localhost:5000/s').toString(),
+        'http://localhost:5000/s',
+      );
+    });
+  });
+
+  group('quickConnectLaunchOpener', () {
+    test('reads the desktop variable', () async {
+      final harness = _Harness([_offer()]);
+      final open = quickConnectLaunchOpener(
+        harness.quickConnect,
+        AppLaunch(environment: {kQuickConnectUrlVariable: _address.toString()}),
+      );
+      await open!();
+      expect(harness.target.connected, hasLength(1));
+    });
+
+    test('reads the web link', () async {
+      final harness = _Harness([_offer()]);
+      final open = quickConnectLaunchOpener(
+        harness.quickConnect,
+        AppLaunch(linkFragment: _address.toString()),
+      );
+      await open!();
+      expect(harness.target.connected, hasLength(1));
+    });
+
+    test('a launch naming neither opens nothing', () {
+      final harness = _Harness([]);
+      expect(quickConnectLaunchOpener(harness.quickConnect, const AppLaunch()), isNull);
+      expect(
+        quickConnectLaunchOpener(harness.quickConnect, const AppLaunch(linkFragment: ' ')),
+        isNull,
+      );
+    });
   });
 }
