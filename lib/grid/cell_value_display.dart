@@ -46,6 +46,7 @@ class CellValueDisplay extends StatelessWidget {
     this.colored = true,
     this.detectUrl = true,
     this.display,
+    this.referenceLabel,
   });
   final Object? value;
   final PgType pgType;
@@ -79,6 +80,10 @@ class CellValueDisplay extends StatelessWidget {
 
   /// Metadata `display.renderer` for this column, if any.
   final DisplaySpec? display;
+
+  /// The readable label of the row(s) a reference cell names ("Administrator"
+  /// beside `admin`), shown muted after the value.
+  final String? referenceLabel;
 
   bool get _isJson => pgType == PgType.json || pgType == PgType.jsonb;
   bool get _hasLink => onFollowLink != null && (outboundFk != null || inboundRefs.isNotEmpty);
@@ -119,6 +124,23 @@ class CellValueDisplay extends StatelessWidget {
             ),
           ),
           Expanded(child: text),
+        ],
+      );
+    }
+    final label = referenceLabel;
+    if (label != null) {
+      text = Row(
+        children: [
+          Flexible(child: text),
+          const SizedBox(width: 8.0),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: palette.mutedText, fontSize: palette.smallFontSize),
+            ),
+          ),
         ],
       );
     }
