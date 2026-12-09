@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../catalog/pg_type.dart';
 import '../catalog/schema_catalog.dart';
 import '../catalog/table_privileges.dart';
@@ -294,7 +292,9 @@ class ComposedWhere {
 /// 3. The table's soft-delete `<col> IS NULL` filter, when configured
 /// AND `showDeleted` is false. (Soft-delete with `CURRENT_TIMESTAMP` is a fixed
 /// literal `IS NULL` check — no params.)
-@visibleForTesting
+///
+/// The table grid and the reference picker's choice list
+/// (`ReferenceChoiceSource`) both filter through it.
 ComposedWhere composeBaseWhere({
   required ConnectionProfile? profile,
   required String? metaSoftDelete,
