@@ -4,6 +4,7 @@
 
 ## 2026-12-09
 
+- meta_live_pg_test: a table the policy hides (dbscope's own tables without manage) must list no columns, its primary key included; the check no longer expects that key to stay (2026-12-09)
 - Quick connect (File > Quick connect..., or DBSCOPE_QUICK_CONNECT_URL at launch through host.autoConnect, whose readers now return how to open the connection): open a connection of any kind that another tool offers at an address, renewed before its secret expires while that tool keeps serving it (2026-12-09)
 - pg-proxy connections can sign in with an access token (Sign in with: Access token), for a server that holds its own database login (2026-12-09)
 - Every database engine is a plugin: Postgres + Cloud SQL to packages/dbscope_postgres_plugin, local SQLite to packages/dbscope_sqlite_plugin, RowCap to packages/dbscope_row_cap, pgGeometryText to dbscope_pg_core; core gains DbExecutor.dialect (SqlDialect), host.jobs/driverValueTexts/resultExports/autoConnect and LocalFileConnectionKind (2026-12-09)

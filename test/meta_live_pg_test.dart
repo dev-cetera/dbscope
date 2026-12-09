@@ -13,7 +13,8 @@
 // - every action's SQL/filter is valid SQL against the real schema
 //   (prepared via EXPLAIN in a read-only transaction, with the row
 //   placeholders bound to NULL);
-// - catalog filtering hides `none` columns and the pager never selects them.
+// - catalog filtering hides `none` columns (a `none` table lists none at
+//   all, its primary key included) and the pager never selects them.
 
 import 'dart:io';
 
@@ -176,6 +177,16 @@ void main() {
         for (final table in await SchemaCatalog.unfiltered(
           executor,
         ).listTables(schema.name)) {
+          // A hidden table (dbscope's own tables, for a role without
+          // manage) lists no columns at all, its primary key included.
+          if (policy.forTable(table.schema, table.name).isNone) {
+            expect(
+              await catalog.listColumns(table.schema, table.name),
+              isEmpty,
+              reason: '${table.schema}.${table.name}',
+            );
+            continue;
+          }
           final all = await SchemaCatalog.unfiltered(
             executor,
           ).listColumns(table.schema, table.name);
