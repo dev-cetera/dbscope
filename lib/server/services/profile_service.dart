@@ -26,6 +26,7 @@ class ProfileService {
 
   List<ConnectionProfile> _profiles = const [];
   var _loaded = false;
+  Future<void>? _loadFuture;
 
   void register(Server server) {
     server.onRequest('profile.list', (_) async => _listJson());
@@ -63,10 +64,17 @@ class ProfileService {
     });
   }
 
-  Future<void> _ensureLoaded() async {
-    if (_loaded) return;
-    _profiles = await _store.load();
-    _loaded = true;
+  Future<void> _ensureLoaded() {
+    if (_loaded) return Future.value();
+    return _loadFuture ??= () async {
+      try {
+        _profiles = await _store.load();
+        _loaded = true;
+      } catch (_) {
+        _loadFuture = null;
+        rethrow;
+      }
+    }();
   }
 
   Future<List<Object?>> _listJson() async {

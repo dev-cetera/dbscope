@@ -212,17 +212,17 @@ class _TabState extends State<_Tab> with HoverStateMixin {
                   fontFamily: palette.uiFontFamily,
                   fontSize: palette.bodyFontSize,
                 ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8.0),
-                  topRight: Radius.circular(8.0),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
+                  topRight: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
                 ),
                 // BoxDecoration's borderRadius rejects non-uniform border
                 // colors, so we round via ClipRRect and let the Border draw
                 // square sides inside the clip.
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(8.0),
-                    topRight: Radius.circular(8.0),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
+                    topRight: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
                   ),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -333,7 +333,7 @@ class _CloseDotState extends State<_CloseDot> with HoverStateMixin {
           child: Container(
             decoration: BoxDecoration(
               color: isHovered ? widget.color.withValues(alpha: 0.18) : Colors.transparent,
-              borderRadius: BorderRadius.circular(4.0),
+              borderRadius: BorderRadius.circular(AppPalette.of(context).cornerRadius),
             ),
             child: Icon(Icons.close, size: 12.0, color: widget.color),
           ),
@@ -376,7 +376,7 @@ class _NewTabButtonState extends State<_NewTabButton> with HoverStateMixin {
                 color: isHovered && widget.enabled
                     ? palette.text.withValues(alpha: 0.12)
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(4.0),
+                borderRadius: BorderRadius.circular(palette.cornerRadius),
               ),
               child: Icon(
                 Icons.add,

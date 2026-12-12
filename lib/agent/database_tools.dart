@@ -97,14 +97,20 @@ List<AgentTool> databaseTools({
           },
         ),
         run: (arguments) async {
+          if (cancelToken.isCancelled) throw const AiAbortedException();
           final sql = _string(arguments, _Args.sql);
           enforceReadOnly(sql, dialect: dialect);
-          final result = await QueryRunner(executor).runSql(
-            sql,
-            cancelToken: cancelToken,
-            readOnly: true,
-          );
-          return describeQueryResult(result, sendRows: sendRows);
+          try {
+            final result = await QueryRunner(executor).runSql(
+              sql,
+              cancelToken: cancelToken,
+              readOnly: true,
+            );
+            return describeQueryResult(result, sendRows: sendRows);
+          } catch (_) {
+            if (cancelToken.isCancelled) throw const AiAbortedException();
+            rethrow;
+          }
         },
       ),
       AgentTool(
@@ -177,9 +183,13 @@ Future<String> _describeTable(SchemaCatalog catalog, String schema, String table
   if (primaryKey.isNotEmpty) buffer.writeln('Primary key: ${primaryKey.join(', ')}');
   for (final key in foreignKeys) {
     if (key.fromSchema == schema && key.fromTable == table) {
-      buffer.writeln('References: ${key.fromColumn} → ${key.toSchema}.${key.toTable}.${key.toColumn}');
+      buffer.writeln(
+        'References: ${key.fromColumn} → ${key.toSchema}.${key.toTable}.${key.toColumn}',
+      );
     } else if (key.toSchema == schema && key.toTable == table) {
-      buffer.writeln('Referenced by: ${key.fromSchema}.${key.fromTable}.${key.fromColumn} → ${key.toColumn}');
+      buffer.writeln(
+        'Referenced by: ${key.fromSchema}.${key.fromTable}.${key.fromColumn} → ${key.toColumn}',
+      );
     }
   }
   return buffer.toString();

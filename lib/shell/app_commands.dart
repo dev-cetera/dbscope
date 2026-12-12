@@ -81,6 +81,7 @@ List<KeyNode> buildAppCommands({required KeyFlowController keys}) {
       ),
       KeyCommand(
         id: 'new_window',
+        hiddenFrom: _peopleOnly,
         label: 'New window',
         keys: const ['meta+shift+n'],
         onRun: (_) => WindowActions.spawnWindow(),
@@ -265,6 +266,7 @@ List<KeyNode> buildAppCommands({required KeyFlowController keys}) {
     menu(AppMenu.help.label, [
       KeyCommand(
         id: 'welcome',
+        hiddenFrom: _peopleOnly,
         label: 'Welcome…',
         onRun: (_) => showWelcome(appContext()),
       ),

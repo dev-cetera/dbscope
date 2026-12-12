@@ -28,9 +28,12 @@ class HostedPluginProblemsBanner extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520.0),
             child: Material(
-              elevation: 6.0,
+              elevation: 4.0,
               color: theme.colorScheme.errorContainer,
-              borderRadius: BorderRadius.circular(6.0),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4.0),
+                side: BorderSide(color: theme.colorScheme.error),
+              ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12.0, 8.0, 4.0, 8.0),
                 child: Column(
@@ -53,6 +56,9 @@ class HostedPluginProblemsBanner extends StatelessWidget {
                             ),
                           ),
                           TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: theme.colorScheme.onErrorContainer,
+                            ),
                             onPressed: () => loader.dismiss(problem),
                             child: const Text('Dismiss'),
                           ),

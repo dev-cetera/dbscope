@@ -20,6 +20,8 @@ dependencies:
   flutter:
     sdk: flutter
   sqlite3: ^2.4.6
+  widgets:
+    path: ../widgets
 
 dev_dependencies:
   flutter_lints: ^6.0.0

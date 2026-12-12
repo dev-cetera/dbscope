@@ -122,7 +122,14 @@ class _AppToggleButtonState extends State<AppToggleButton> {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final enabled = widget.onPressed != null;
-    final centered = Center(widthFactor: 1, child: widget.child);
+    final centered = DefaultTextStyle.merge(
+      style: TextStyle(
+        color: enabled ? palette.text : palette.mutedText,
+        fontFamily: palette.uiFontFamily,
+        fontSize: palette.bodyFontSize,
+      ),
+      child: Center(widthFactor: 1, child: widget.child),
+    );
 
     return Semantics(
       container: true,

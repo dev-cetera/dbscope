@@ -92,8 +92,11 @@ class QuickConnect {
 
   void dismissProblem() => problem.value = null;
 
+  var _disposed = false;
+
   /// Stops every pending renewal.
   void dispose() {
+    _disposed = true;
     for (final timer in _renewals.values) {
       timer.cancel();
     }
@@ -105,6 +108,7 @@ class QuickConnect {
       parseQuickConnectOffer(await _fetcher.fetch(address), hasKind: _target.hasKind, now: _now());
 
   void _scheduleRenewal(Uri address, QuickConnectOffer offer, DateTime fetchedAt) {
+    if (_disposed) return;
     final profileId = offer.profile.id;
     _renewals.remove(profileId)?.cancel();
     final expiresAt = offer.expiresAt;
@@ -123,16 +127,19 @@ class QuickConnect {
   /// stops there.
   Future<void> _renew(Uri address, ConnectionProfile current) async {
     _renewals.remove(current.id);
-    if (!_target.isConnected(current.id)) return;
+    if (_disposed || !_target.isConnected(current.id)) return;
     final fetchedAt = _now();
     try {
       final offer = await _fetchOffer(address);
+      if (_disposed || !_target.isConnected(current.id)) return;
       if (offer.profile.id != current.id) {
         throw const QuickConnectException('The address now offers a different connection.');
       }
       await _target.renew(offer.profile);
+      if (_disposed) return;
       _scheduleRenewal(address, offer, fetchedAt);
     } on QuickConnectException catch (e) {
+      if (_disposed) return;
       problem.value =
           '"${current.name}" could not be renewed, so it stops working when its access runs out. ${e.message}';
     }

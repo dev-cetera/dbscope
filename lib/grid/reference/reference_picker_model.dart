@@ -101,16 +101,25 @@ class ReferencePickerModel extends ChangeNotifier {
     if (isMulti && current is ManyReferences && current.keys.isNotEmpty) {
       try {
         final found = await source.lookup(current.keys);
+        if (_disposed) return;
         _pinned = [
           for (final key in current.keys)
             found[referenceKeyText(key)] ?? ReferenceChoice(key: key, label: null),
         ];
         onChoicesRead?.call(found.values.toList());
       } catch (error) {
+        if (_disposed) return;
         _problem = classify(error).message;
       }
     }
-    await setSearch('');
+    if (_disposed) return;
+    // Only kick off the initial unfiltered page if the user hasn't already
+    // typed a search while pinned labels were loading.
+    if (_generation == 0) {
+      await setSearch('');
+    } else {
+      _notify();
+    }
   }
 
   /// The rows, top to bottom.
@@ -229,8 +238,12 @@ class ReferencePickerModel extends ChangeNotifier {
     _saving = true;
     _problem = null;
     _notify();
-    final outcome = await save(selection);
-    _saving = false;
+    final CellWriteOutcome outcome;
+    try {
+      outcome = await save(selection);
+    } finally {
+      _saving = false;
+    }
     switch (outcome) {
       case CellWriteSaved():
         _selection = selection;

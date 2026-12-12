@@ -46,7 +46,12 @@ class Footer extends StatelessWidget {
                     horizontal: 6.0,
                     vertical: 2.0,
                   ),
-                  child: Text(left, style: palette.smallText),
+                  child: Text(
+                    left,
+                    style: palette.smallText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: 6.0),
@@ -65,31 +70,49 @@ class Footer extends StatelessWidget {
                 ),
               if (running.isNotEmpty) ...[
                 const SizedBox(width: 6.0),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.stop_circle_outlined, size: 14.0),
-                  label: Text('Cancel (${running.length})'),
-                  style: ElevatedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
+                Tooltip(
+                  message: 'Cancel running operations',
+                  child: AppButton(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8.0,
                       vertical: 2.0,
                     ),
-                    visualDensity: VisualDensity.compact,
-                    textStyle: palette.smallText,
+                    onPressed: () async {
+                      final toClose = state.cancelAll(
+                        canStopStatements: (connectionId) =>
+                            registry
+                                .connectionFor(connectionId)
+                                ?.capabilities
+                                .cancelsRunningStatement ??
+                            false,
+                      );
+                      // A connection that can't stop a statement is closed
+                      // instead, which mustn't lose unsaved edits.
+                      if (!await mayCloseConnections(context, toClose)) return;
+                      for (final connectionId in toClose) {
+                        if (!context.mounted) return;
+                        await registry.reconnect(connectionId, context: context);
+                      }
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.stop_circle_outlined,
+                          size: 13.0,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(width: 4.0),
+                        Text(
+                          'Cancel (${running.length})',
+                          style: palette.smallText.copyWith(
+                            color: theme.colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  onPressed: () async {
-                    final toClose = state.cancelAll(
-                      canStopStatements: (connectionId) =>
-                          registry.connectionFor(connectionId)?.capabilities.cancelsRunningStatement ?? false,
-                    );
-                    // A connection that can't stop a statement is closed
-                    // instead, which mustn't lose unsaved edits.
-                    if (!await mayCloseConnections(context, toClose)) return;
-                    for (final connectionId in toClose) {
-                      if (!context.mounted) return;
-                      await registry.reconnect(connectionId, context: context);
-                    }
-                  },
                 ),
               ],
             ],

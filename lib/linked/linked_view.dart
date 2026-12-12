@@ -279,14 +279,13 @@ class _LinkedTabViewState extends State<LinkedTabView> {
     LinkedNode node,
     Offset globalPosition,
   ) async {
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
     final selected = await showMenu<String>(
       context: context,
       popUpAnimationStyle: kInstantPopUp,
-      position: RelativeRect.fromLTRB(
-        globalPosition.dx,
-        globalPosition.dy,
-        globalPosition.dx + 1,
-        globalPosition.dy + 1,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 0.0, 0.0),
+        Offset.zero & overlay.size,
       ),
       items: const [
         PopupMenuItem<String>(

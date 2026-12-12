@@ -15,6 +15,8 @@ dependencies:
     sdk: flutter
   uuid: ^4.5.3
   web_socket_channel: ^3.0.1
+  widgets:
+    path: ../widgets
 
 dev_dependencies:
   flutter_lints: ^6.0.0

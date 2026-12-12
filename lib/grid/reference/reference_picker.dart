@@ -160,7 +160,8 @@ class _ReferencePickerState extends State<ReferencePicker> {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final width = widget.anchor.width.clamp(ReferencePicker.width, screen.width);
+    final minWidth = ReferencePicker.width < screen.width ? ReferencePicker.width : screen.width;
+    final width = widget.anchor.width.clamp(minWidth, screen.width);
     final left = widget.anchor.left.clamp(0.0, (screen.width - width).clamp(0.0, screen.width));
     final roomBelow = screen.height - widget.anchor.bottom;
     final below = roomBelow >= ReferencePicker.maxHeight || roomBelow >= widget.anchor.top;

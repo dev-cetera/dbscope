@@ -92,7 +92,6 @@ class _SoftDeleteDialogState extends State<_SoftDeleteDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Column name',
                   hintText: 'e.g. deleted_at',
-                  border: OutlineInputBorder(),
                 ),
                 onSubmitted: (_) => _save(),
               ),

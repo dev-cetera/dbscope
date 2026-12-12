@@ -93,7 +93,11 @@ void main() {
       expect(result.toolCallId, 'c1');
       expect(result.content, '42');
       expect(result.isError, isFalse);
-      expect(session.transcript.map((e) => e.runtimeType), [AgentUserEntry, AgentToolEntry, AgentReplyEntry]);
+      expect(session.transcript.map((e) => e.runtimeType), [
+        AgentUserEntry,
+        AgentToolEntry,
+        AgentReplyEntry,
+      ]);
     });
 
     test('a missing or failing tool is reported to the model as an error', () async {
@@ -112,6 +116,40 @@ void main() {
       expect(results.map((m) => m.isError), [true, true]);
       expect(results[0].content, contains('no tool named "nope"'));
       expect(results[1].content, contains('broken'));
+    });
+
+    test('aborting mid-tool-loop rolls back history so the next message stays valid', () async {
+      final broker = _ScriptedBroker([
+        _calls(const [
+          AiToolCall(id: 'c1', name: 'first', arguments: {}),
+          AiToolCall(id: 'c2', name: 'second', arguments: {}),
+        ]),
+        const AiCompletion(text: 'Recovered.'),
+      ]);
+      final session = _session(broker);
+      var secondCalled = false;
+      await expectLater(
+        session.send(
+          'Run both',
+          tools: [
+            _tool('first', (_) async => throw const AiAbortedException()),
+            _tool('second', (_) async {
+              secondCalled = true;
+              return 'ok';
+            }),
+          ],
+        ),
+        throwsA(isA<AiAbortedException>()),
+      );
+      expect(secondCalled, isFalse);
+
+      final reply = await session.send('Try again', tools: const []);
+      expect(reply, 'Recovered.');
+      // The follow-up request must not carry the orphaned assistantToolCalls
+      // from the aborted turn.
+      final sent = broker.requests.last.messages;
+      expect(sent.length, 1);
+      expect(sent.single.content, 'Try again');
     });
 
     test('stops a model that never stops calling tools', () async {
@@ -151,7 +189,11 @@ void main() {
       final executor = FakeDbExecutor();
       await expectLater(runQuery(executor, 'DELETE FROM users', sendRows: true), throwsA(anything));
       await expectLater(
-        runQuery(executor, 'WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d', sendRows: true),
+        runQuery(
+          executor,
+          'WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d',
+          sendRows: true,
+        ),
         throwsA(anything),
       );
       expect(executor.calls, isEmpty);
@@ -162,11 +204,18 @@ void main() {
       await runQuery(executor, 'SELECT email FROM users', sendRows: true);
       final statements = [for (final call in executor.calls) call.sql];
       expect(statements, containsAllInOrder(['BEGIN TRANSACTION READ ONLY', 'COMMIT']));
-      expect(statements.indexOf('BEGIN TRANSACTION READ ONLY'), lessThan(statements.indexWhere((s) => s.contains('FROM users'))));
+      expect(
+        statements.indexOf('BEGIN TRANSACTION READ ONLY'),
+        lessThan(statements.indexWhere((s) => s.contains('FROM users'))),
+      );
     });
 
     test('withholds row values unless the user allowed them', () async {
-      final withheld = await runQuery(executorWithOneRow(), 'SELECT email FROM users', sendRows: false);
+      final withheld = await runQuery(
+        executorWithOneRow(),
+        'SELECT email FROM users',
+        sendRows: false,
+      );
       expect(withheld, contains('Rows: 1'));
       expect(withheld, isNot(contains('ada@example.com')));
 
@@ -202,12 +251,14 @@ void main() {
       'file.export_link',
       'file.import_link',
       'file.new_connection',
+      'file.new_window',
       'file.environment',
       'connection.export_link',
       'connection.read_only',
       'connection.disconnect',
       'ai.settings',
       'ai.agent',
+      'help.welcome',
     ]) {
       expect(agentIds, isNot(contains(hidden)), reason: hidden);
     }

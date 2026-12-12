@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:widgets/widgets.dart';
 
 import '../ai/field_explainer.dart';
 
@@ -9,6 +10,8 @@ import '../ai/field_explainer.dart';
 class AiInfoController extends ChangeNotifier {
   String? _info;
   var _loading = false;
+  var _disposed = false;
+  var _requestId = 0;
 
   String? get info => _info;
   bool get isLoading => _loading;
@@ -23,9 +26,10 @@ class AiInfoController extends ChangeNotifier {
     required String typeName,
     required Object? currentValue,
   }) async {
+    final id = ++_requestId;
     _loading = true;
     _info = null;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
     try {
       final explanation = await FieldExplainer.explain(
         connectionId: connectionId,
@@ -35,9 +39,11 @@ class AiInfoController extends ChangeNotifier {
         typeName: typeName,
         currentValue: currentValue,
       );
+      if (_disposed || id != _requestId) return;
       _loading = false;
       _info = explanation;
     } catch (e) {
+      if (_disposed || id != _requestId) return;
       _loading = false;
       _info = '$e';
     }
@@ -45,10 +51,18 @@ class AiInfoController extends ChangeNotifier {
   }
 
   void dismiss() {
+    _requestId++;
     if (_info == null && !_loading) return;
     _info = null;
     _loading = false;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _requestId++;
+    super.dispose();
   }
 }
 
@@ -62,6 +76,7 @@ class AiInfoBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     return AnimatedBuilder(
       animation: controller,
       builder: (_, _) {
@@ -70,12 +85,12 @@ class AiInfoBlock extends StatelessWidget {
           margin: const EdgeInsets.only(top: 4.0, bottom: 2.0),
           padding: const EdgeInsets.fromLTRB(8.0, 6.0, 8.0, 6.0),
           decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+            color: theme.colorScheme.primary.withValues(alpha: 0.1),
             border: Border.all(
               color: theme.colorScheme.primary.withValues(alpha: 0.4),
               width: 0.5,
             ),
-            borderRadius: BorderRadius.circular(4.0),
+            borderRadius: BorderRadius.circular(palette.cornerRadius),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

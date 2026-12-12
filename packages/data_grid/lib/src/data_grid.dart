@@ -538,6 +538,7 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
         anchor: _cellRect(row, viewColumn),
       ),
     );
+    if (!mounted) return;
     if (result == null) return;
     if (result == oldValue) return;
     widget.onCellEdit?.call(
@@ -675,6 +676,44 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
     final nextRow = (selection.focusRow + deltaRow).clamp(0, _currentData.rows.length - 1);
     final nextColumn = (selection.focusCol + deltaColumn).clamp(0, _model.order.length - 1);
     _model.selectSingle(nextRow, nextColumn);
+    _scrollCellIntoView(nextRow, nextColumn);
+  }
+
+  void _scrollCellIntoView(int row, int viewColumn) {
+    if (_vScroll.hasClients) {
+      var top = 0.0;
+      if (_rowHeightOverrides.isEmpty) {
+        top = row * _rowHeight;
+      } else {
+        for (var i = 0; i < row; i++) {
+          top += _heightFor(i);
+        }
+      }
+      final bottom = top + _heightFor(row);
+      final pos = _vScroll.position;
+      if (top < pos.pixels) {
+        _vScroll.jumpTo(top.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      } else if (bottom > pos.pixels + pos.viewportDimension) {
+        _vScroll.jumpTo(
+          (bottom - pos.viewportDimension).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+        );
+      }
+    }
+    if (_hScroll.hasClients) {
+      var left = 0.0;
+      for (var v = 0; v < viewColumn; v++) {
+        left += _model.widthAt(v);
+      }
+      final right = left + _model.widthAt(viewColumn);
+      final pos = _hScroll.position;
+      if (left < pos.pixels) {
+        _hScroll.jumpTo(left.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      } else if (right > pos.pixels + pos.viewportDimension) {
+        _hScroll.jumpTo(
+          (right - pos.viewportDimension).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+        );
+      }
+    }
   }
 
   Future<void> _onCopyRequest() => _copyAs(_CopyFormat.tsv);
@@ -824,6 +863,7 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
                         onPointerDown: (e) => _onBodyPointerDown(e, e.localPosition),
                         onPointerMove: (e) => _onBodyPointerMove(e, e.localPosition),
                         onPointerUp: _onBodyPointerUp,
+                        onPointerCancel: (_) => _isDragging = false,
                         child: Scrollbar(
                           controller: _vScroll,
                           thumbVisibility: true,
@@ -957,19 +997,19 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
         ),
       ],
     ];
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
     final selected = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        position.dx,
-        position.dy,
-        position.dx,
-        position.dy,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(position.dx, position.dy, 0.0, 0.0),
+        Offset.zero & overlay.size,
       ),
       items: items,
       // Open at once, like a desktop context menu, instead of Material's
       // 300 ms grow-and-fade.
       popUpAnimationStyle: AnimationStyle.noAnimation,
     );
+    if (!mounted) return;
     if (selected == 'copy_tsv') await _copyAs(_CopyFormat.tsv);
     if (selected == 'copy_csv') await _copyAs(_CopyFormat.csv);
     if (selected == 'detail' && rowIndex != null) {

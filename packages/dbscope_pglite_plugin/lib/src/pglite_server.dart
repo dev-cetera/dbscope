@@ -198,7 +198,13 @@ class PgliteServers {
         '${stderr.toString().trim()}',
       );
     }
-    final message = jsonDecode(line) as Map<String, Object?>;
+    final Map<String, Object?> message;
+    try {
+      message = jsonDecode(line) as Map<String, Object?>;
+    } catch (e) {
+      process.kill(ProcessSignal.sigkill);
+      throw StateError('pglite_server.mjs printed non-JSON output: $line ($e)');
+    }
     final event = message['event'];
     switch (event) {
       case 'ready':

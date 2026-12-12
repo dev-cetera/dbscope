@@ -223,35 +223,11 @@ class _QueryTabViewState extends State<QueryTabView> {
   }
 
   Future<void> _save() async {
-    final controller = TextEditingController(text: widget.tab.savedName ?? '');
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Save query'),
-        content: FieldName(
-          'Name',
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => _SaveQueryDialog(initialName: widget.tab.savedName ?? ''),
     );
-    if (name == null || name.isEmpty) return;
+    if (!mounted || name == null || name.isEmpty) return;
     final list = List<SavedQuery>.from(_saved);
     final existingIndex = list.indexWhere((saved) => saved.name == name);
     final id = existingIndex >= 0
@@ -264,6 +240,7 @@ class _QueryTabViewState extends State<QueryTabView> {
       list.add(entry);
     }
     await HistoryStore.instance.saveSaved(widget.tab.connectionId, list);
+    if (!mounted) return;
     setState(() {
       _saved = list;
       widget.tab.savedName = name;
@@ -274,6 +251,7 @@ class _QueryTabViewState extends State<QueryTabView> {
   Future<void> _deleteSaved(SavedQuery query) async {
     final list = List<SavedQuery>.from(_saved)..removeWhere((saved) => saved.id == query.id);
     await HistoryStore.instance.saveSaved(widget.tab.connectionId, list);
+    if (!mounted) return;
     setState(() => _saved = list);
   }
 
@@ -591,7 +569,6 @@ class _AiPromptStrip extends StatelessWidget {
                         fontSize: palette.bodyFontSize,
                       ),
                       decoration: InputDecoration(
-                        border: const OutlineInputBorder(),
                         isDense: true,
                         prefixIcon: const Icon(Icons.auto_awesome, size: 16.0),
                         contentPadding: const EdgeInsets.symmetric(
@@ -744,7 +721,6 @@ class _HistoryRailState extends State<_HistoryRail> {
                     fontSize: palette.smallFontSize,
                     color: palette.mutedText,
                   ),
-                  border: const OutlineInputBorder(),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 6.0,
                     vertical: 8.0,
@@ -916,6 +892,51 @@ class _HistoryRow extends StatelessWidget {
               color: palette.text,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SaveQueryDialog extends StatefulWidget {
+  const _SaveQueryDialog({required this.initialName});
+  final String initialName;
+
+  @override
+  State<_SaveQueryDialog> createState() => _SaveQueryDialogState();
+}
+
+class _SaveQueryDialogState extends State<_SaveQueryDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.of(context).pop(_controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    return AppFormDialog(
+      title: 'Save query',
+      width: 420.0,
+      submitLabel: 'Save',
+      onSubmit: _submit,
+      content: FieldName(
+        'Name',
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Name'),
+          onSubmitted: (_) => _submit(),
         ),
       ),
     );

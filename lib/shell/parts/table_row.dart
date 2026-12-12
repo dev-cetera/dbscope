@@ -103,6 +103,7 @@ class _TableRow extends StatelessWidget {
                       child: Text(
                         table.name,
                         style: theme.textTheme.bodySmall?.copyWith(
+                          color: isSelected ? theme.colorScheme.onPrimaryContainer : null,
                           fontWeight: isSelected || isRelated ? FontWeight.w600 : null,
                         ),
                         overflow: TextOverflow.ellipsis,

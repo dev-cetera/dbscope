@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-13
+
+- Audit fixes: merge key-flow/AI agent branch, fix agent/connection/metadata/picker/lifecycle bugs, and unify theme contrast, rounding, and controls (2026-12-13)
+
 ## 2026-12-10
 
 - The web build opens a Quick connect address carried in its link (#http://127.0.0.1:<port>/…, this computer only), taken out of the address bar first; Quick connect connections last for the session only (never saved or reopened); a provider's refusal is shown as the provider's (2026-12-10)

@@ -1239,6 +1239,7 @@ class TableTabHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     final chartsTooltip = tab.chartsOpen ? 'Hide charts' : 'Show charts';
     final inspectorTooltip = inspectorCollapsed ? 'Show row inspector' : 'Hide row inspector';
     return PanelHeader(
@@ -1265,6 +1266,7 @@ class TableTabHeader extends StatelessWidget {
               label: tab.tableAccess.level.name,
               tooltip: tab.tableAccess.reason,
               color: theme.colorScheme.secondaryContainer,
+              foreground: theme.colorScheme.onSecondaryContainer,
             ),
             const SizedBox(width: 8.0),
           ],
@@ -1274,6 +1276,7 @@ class TableTabHeader extends StatelessWidget {
               label: tab.metaFilter!.label,
               tooltip: tab.metaFilter!.where,
               color: theme.colorScheme.tertiaryContainer,
+              foreground: theme.colorScheme.onTertiaryContainer,
             ),
             const SizedBox(width: 8.0),
           ],
@@ -1291,6 +1294,7 @@ class TableTabHeader extends StatelessWidget {
                       "It applies once you trust this connection's metadata "
                       'SQL — click to review it.',
                   color: theme.colorScheme.errorContainer,
+                  foreground: theme.colorScheme.onErrorContainer,
                 ),
               ),
             ),
@@ -1302,32 +1306,19 @@ class TableTabHeader extends StatelessWidget {
               label: 'default filter',
               tooltip: 'Metadata filter: ${tab.defaultFilterApplied}',
               color: theme.colorScheme.tertiaryContainer,
+              foreground: theme.colorScheme.onTertiaryContainer,
             ),
             const SizedBox(width: 8.0),
           ],
           if (tab.tenantFilterApplied) ...[
-            Tooltip(
-              message:
+            _Badge(
+              icon: Icons.filter_alt_outlined,
+              label: 'tenant',
+              tooltip:
                   'A profile-level tenant filter is applied to this '
                   'table. Edit the connection to change it.',
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6.0,
-                  vertical: 1.0,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(3.0),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.filter_alt_outlined, size: 12.0),
-                    const SizedBox(width: 3.0),
-                    Text('tenant', style: theme.textTheme.labelSmall),
-                  ],
-                ),
-              ),
+              color: theme.colorScheme.tertiaryContainer,
+              foreground: theme.colorScheme.onTertiaryContainer,
             ),
             const SizedBox(width: 8.0),
           ],
@@ -1343,7 +1334,7 @@ class TableTabHeader extends StatelessWidget {
                 toggled: tab.showDeleted,
                 child: InkWell(
                   onTap: onToggleShowDeleted,
-                  borderRadius: BorderRadius.circular(3.0),
+                  borderRadius: BorderRadius.circular(palette.cornerRadius),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6.0,
@@ -1353,7 +1344,7 @@ class TableTabHeader extends StatelessWidget {
                       color: tab.showDeleted
                           ? theme.colorScheme.errorContainer
                           : theme.colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(3.0),
+                      borderRadius: BorderRadius.circular(palette.cornerRadius),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1361,11 +1352,18 @@ class TableTabHeader extends StatelessWidget {
                         Icon(
                           tab.showDeleted ? Icons.visibility : Icons.visibility_off,
                           size: 12.0,
+                          color: tab.showDeleted
+                              ? theme.colorScheme.onErrorContainer
+                              : theme.colorScheme.onSecondaryContainer,
                         ),
                         const SizedBox(width: 3.0),
                         Text(
                           tab.showDeleted ? 'deleted shown' : 'deleted hidden',
-                          style: theme.textTheme.labelSmall,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: tab.showDeleted
+                                ? theme.colorScheme.onErrorContainer
+                                : theme.colorScheme.onSecondaryContainer,
+                          ),
                         ),
                       ],
                     ),
@@ -1383,11 +1381,13 @@ class TableTabHeader extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(3.0),
+                borderRadius: BorderRadius.circular(palette.cornerRadius),
               ),
               child: Text(
                 'sort: ${tab.sort!.column} ${tab.sort!.descending ? "↓" : "↑"}',
-                style: theme.textTheme.labelSmall,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
               ),
             ),
             const SizedBox(width: 8.0),
@@ -1472,29 +1472,35 @@ class _Badge extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.color,
+    required this.foreground,
   });
   final IconData icon;
   final String label;
   final String tooltip;
   final Color color;
+  final Color foreground;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     return Tooltip(
       message: tooltip,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 1.0),
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(3.0),
+          borderRadius: BorderRadius.circular(palette.cornerRadius),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12.0),
+            Icon(icon, size: 12.0, color: foreground),
             const SizedBox(width: 3.0),
-            Text(label, style: theme.textTheme.labelSmall),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(color: foreground),
+            ),
           ],
         ),
       ),

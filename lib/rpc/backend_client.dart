@@ -81,7 +81,9 @@ class BackendClient {
         if (!_disposed) {
           _transport.send(Envelope.unsub(id));
         }
-        await controller.close();
+        if (!controller.isClosed) {
+          await controller.close();
+        }
       },
     );
     return controller.stream;
@@ -96,10 +98,13 @@ class BackendClient {
       }
     }
     _pending.clear();
-    for (final controller in _streams.values) {
-      await controller.close();
-    }
+    final controllers = _streams.values.toList();
     _streams.clear();
+    for (final controller in controllers) {
+      if (!controller.isClosed) {
+        await controller.close();
+      }
+    }
     await _transport.dispose();
   }
 }

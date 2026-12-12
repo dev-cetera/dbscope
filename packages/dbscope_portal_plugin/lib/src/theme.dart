@@ -176,6 +176,27 @@ ThemeData buildPortalTheme({String? fontFamily}) {
       ),
       contentTextStyle: bodyText,
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.text,
+        side: BorderSide(color: palette.border),
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+        minimumSize: const Size(0.0, 28.0),
+        textStyle: bodyText,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: palette.surface,
+        selectedBackgroundColor: palette.accentSoft,
+        foregroundColor: palette.text,
+        selectedForegroundColor: palette.text,
+        side: BorderSide(color: palette.border),
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        textStyle: bodyText,
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: palette.field,

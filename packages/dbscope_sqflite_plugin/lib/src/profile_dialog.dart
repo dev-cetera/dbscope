@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:dbscope/connection/profile.dart';
 import 'package:flutter/material.dart';
+import 'package:widgets/widgets.dart';
 
 import 'device_picker.dart';
 import 'plugin.dart';
@@ -262,7 +263,7 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
       padding: const EdgeInsets.all(10.0),
       decoration: BoxDecoration(
         color: theme.colorScheme.errorContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(4.0),
+        borderRadius: BorderRadius.circular(AppPalette.of(context).cornerRadius),
         border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.4)),
       ),
       child: Row(
@@ -289,8 +290,8 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: DropdownButtonFormField<DiscoveredDevice>(
-            initialValue: _device,
+          child: InstantDropdown(
+            enabled: !_devicesLoading,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'Device',
@@ -305,26 +306,21 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
             ),
             items: [
               for (final device in _devices)
-                DropdownMenuItem(
-                  value: device,
-                  child: Text(
-                    '${device.kind} ${device.label}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: _devicesLoading
-                ? null
-                : (selected) {
+                InstantDropdownItem(
+                  label: '${device.kind} ${device.label}',
+                  selected: device == _device,
+                  onSelected: () {
                     setState(() {
-                      _device = selected;
+                      _device = device;
                       _apps = const [];
                       _appId = null;
                       _dbs = const [];
                       _dbPath = null;
                     });
-                    if (selected != null) unawaited(_loadApps(selected));
+                    unawaited(_loadApps(device));
                   },
+                ),
+            ],
           ),
         ),
         const SizedBox(width: 8.0),
@@ -349,8 +345,8 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: DropdownButtonFormField<String>(
-            initialValue: _apps.any((app) => app.id == _appId) ? _appId : null,
+          child: InstantDropdown(
+            enabled: !_appsLoading && !disabled,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'App',
@@ -364,26 +360,21 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
             ),
             items: [
               for (final app in _apps)
-                DropdownMenuItem(
-                  value: app.id,
-                  child: Text(
-                    app.displayName == null ? app.id : '${app.displayName} (${app.id})',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (_appsLoading || disabled)
-                ? null
-                : (selected) {
+                InstantDropdownItem(
+                  label: app.displayName == null ? app.id : '${app.displayName} (${app.id})',
+                  selected: app.id == _appId,
+                  onSelected: () {
                     setState(() {
-                      _appId = selected;
+                      _appId = app.id;
                       _dbs = const [];
                       _dbPath = null;
                     });
-                    if (selected != null && _device != null) {
-                      unawaited(_loadDbs(_device!, selected));
+                    if (_device != null) {
+                      unawaited(_loadDbs(_device!, app.id));
                     }
                   },
+                ),
+            ],
           ),
         ),
         const SizedBox(width: 8.0),
@@ -408,8 +399,8 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: DropdownButtonFormField<String>(
-            initialValue: _dbs.any((dbFile) => dbFile.relativePath == _dbPath) ? _dbPath : null,
+          child: InstantDropdown(
+            enabled: !_dbsLoading && !disabled,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'Database file',
@@ -424,24 +415,19 @@ class _DeviceSqliteDialogState extends State<_DeviceSqliteDialog> {
             ),
             items: [
               for (final db in _dbs)
-                DropdownMenuItem(
-                  value: db.relativePath,
-                  child: Text(
-                    db.sizeBytes == null
-                        ? db.relativePath
-                        : '${db.relativePath} (${_fmtSize(db.sizeBytes!)})',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                InstantDropdownItem(
+                  label: db.sizeBytes == null
+                      ? db.relativePath
+                      : '${db.relativePath} (${_fmtSize(db.sizeBytes!)})',
+                  selected: db.relativePath == _dbPath,
+                  onSelected: () => setState(() {
+                    _dbPath = db.relativePath;
+                    if (_name.text.trim().isEmpty && _appId != null) {
+                      _name.text = _suggestName(_appId!, db.relativePath);
+                    }
+                  }),
                 ),
             ],
-            onChanged: (_dbsLoading || disabled)
-                ? null
-                : (selected) => setState(() {
-                      _dbPath = selected;
-                      if (selected != null && _name.text.trim().isEmpty && _appId != null) {
-                        _name.text = _suggestName(_appId!, selected);
-                      }
-                    }),
           ),
         ),
         const SizedBox(width: 8.0),

@@ -19,10 +19,13 @@ class JobTabView extends StatefulWidget {
 class _JobTabViewState extends State<JobTabView> {
   StreamSubscription<BusEvent>? _progressSub;
   StreamSubscription<BusEvent>? _finishedSub;
+  var _subscribed = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_subscribed) return;
+    _subscribed = true;
     final client = BackendScope.of(context);
     final bus = BusClient(client);
     _progressSub = bus.subscribe('job.progress:${widget.tab.jobId}').listen(_onProgress);
@@ -52,6 +55,7 @@ class _JobTabViewState extends State<JobTabView> {
   }
 
   void _onProgress(BusEvent e) {
+    if (!mounted) return;
     final map = e.dataAsMap;
     if (map == null) return;
     setState(() {

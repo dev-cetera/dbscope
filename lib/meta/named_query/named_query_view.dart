@@ -325,7 +325,6 @@ class _NamedQueryViewState extends State<NamedQueryView> with ListenableStateMix
                         decoration: InputDecoration(
                           labelText: input.prompt,
                           isDense: true,
-                          border: const OutlineInputBorder(),
                         ),
                         onSubmitted: (_) => _run(),
                       ),

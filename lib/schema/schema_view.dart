@@ -207,43 +207,36 @@ class _SchemaTabViewState extends State<SchemaTabView> {
   Widget build(BuildContext context) {
     final tab = widget.tab;
     final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          height: 36.0,
-          padding: const EdgeInsets.symmetric(horizontal: 10.0),
-          decoration: BoxDecoration(
-            color: palette.surfaceRaised,
-            border: Border(bottom: BorderSide(color: palette.border)),
-          ),
-          child: Row(
+        PanelHeader(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          titleIcon: Icons.account_tree_outlined,
+          title: tab.isLoaded
+              ? '${tab.nodes.length} tables • ${tab.edges.length} relationships'
+              : 'Schema',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                tab.isLoaded
-                    ? '${tab.nodes.length} tables • ${tab.edges.length} relationships'
-                    : 'Schema',
-                style: TextStyle(
-                  color: palette.text,
-                  fontSize: palette.bodyFontSize,
+              Tooltip(
+                message: 'Left to right (roots on left, leaves on right)',
+                child: AppToggleButton(
+                  selected: tab.layoutMode == SchemaLayoutMode.lr,
+                  onPressed: () => _setLayoutMode(SchemaLayoutMode.lr),
+                  child: const Text('LR'),
                 ),
               ),
-              const SizedBox(width: 12.0),
-              _LayoutModeButton(
-                label: 'LR',
-                tooltip: 'Left to right (roots on left, leaves on right)',
-                isSelected: tab.layoutMode == SchemaLayoutMode.lr,
-                onPressed: () => _setLayoutMode(SchemaLayoutMode.lr),
-              ),
               const SizedBox(width: 4.0),
-              _LayoutModeButton(
-                label: 'TB',
-                tooltip: 'Top to bottom',
-                isSelected: tab.layoutMode == SchemaLayoutMode.tb,
-                onPressed: () => _setLayoutMode(SchemaLayoutMode.tb),
+              Tooltip(
+                message: 'Top to bottom',
+                child: AppToggleButton(
+                  selected: tab.layoutMode == SchemaLayoutMode.tb,
+                  onPressed: () => _setLayoutMode(SchemaLayoutMode.tb),
+                  child: const Text('TB'),
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8.0),
               IconButton(
                 tooltip: 'Zoom out',
                 icon: const Icon(Icons.remove, size: 18.0, semanticLabel: 'Zoom out'),
@@ -278,6 +271,7 @@ class _SchemaTabViewState extends State<SchemaTabView> {
             ],
           ),
         ),
+        const Divider(height: 1.0),
         Expanded(
           child: tab.error != null
               ? Center(
@@ -327,55 +321,6 @@ class _SchemaTabViewState extends State<SchemaTabView> {
                 ),
         ),
       ],
-    );
-  }
-}
-
-class _LayoutModeButton extends StatelessWidget {
-  const _LayoutModeButton({
-    required this.label,
-    required this.tooltip,
-    required this.isSelected,
-    required this.onPressed,
-  });
-  final String label;
-  final String tooltip;
-  final bool isSelected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final palette = AppPalette.of(context);
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: isSelected,
-        label: tooltip,
-        onTap: onPressed,
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onPressed,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
-            decoration: BoxDecoration(
-              color: isSelected ? theme.colorScheme.primary : palette.field,
-              borderRadius: BorderRadius.circular(3.0),
-              border: Border.all(color: palette.border),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? theme.colorScheme.onPrimary : palette.text,
-                fontSize: 11.0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

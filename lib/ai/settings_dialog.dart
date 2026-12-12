@@ -31,6 +31,8 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
   final Map<String, String?> _providerError = {};
   var _initialised = false;
   var _saving = false;
+  var _saved = false;
+  AiSettings? _initialSettings;
   String? _activeProviderId;
   String? _activeModel;
   var _allowSampleRows = false;
@@ -49,9 +51,12 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
   Future<void> _hydrate() async {
     // Loading also registers the saved custom endpoint, so it is listed.
     final settings = await AiSettingsStore.instance.load();
+    if (!mounted) return;
+    _initialSettings = settings;
     _customUrlController.text = settings.customBaseUrl ?? '';
     for (final provider in AiBrokerRegistry.instance.all) {
       final stored = await SecureStore.instance.readAiKey(provider.id);
+      if (!mounted) return;
       _keyControllerFor(provider.id).text = stored ?? '';
       if (stored != null && stored.isNotEmpty) {
         // Pre-populate the model dropdown for whatever we know works —
@@ -60,7 +65,6 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
         _availableModels[provider.id] = const [];
       }
     }
-    if (!mounted) return;
     setState(() {
       _activeProviderId = settings.providerId;
       _activeModel = settings.model;
@@ -71,6 +75,11 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
 
   @override
   void dispose() {
+    // If the user edited the custom endpoint URL and cancelled, restore the
+    // saved custom endpoint so the global registry doesn't keep unsaved state.
+    if (!_saved && _initialSettings != null) {
+      syncCustomEndpoint(_initialSettings!);
+    }
     for (final controller in _keyControllers.values) {
       controller.dispose();
     }
@@ -179,6 +188,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
         customBaseUrl: _customBaseUrl,
       );
       await AiSettingsStore.instance.save(settings);
+      _saved = true;
       if (!mounted) return;
       Navigator.of(context).pop(settings);
     } finally {
@@ -427,8 +437,10 @@ class _ProviderSectionState extends State<_ProviderSection> {
                     : 'Leave empty to use \$$envVarName '
                           '(File ▸ Environment…).',
                 style: TextStyle(
-                  fontSize: 11.0,
-                  color: envKey != null ? Colors.green : Colors.grey,
+                  fontSize: AppPalette.of(context).smallFontSize,
+                  color: envKey != null
+                      ? AppPalette.of(context).typeBool
+                      : AppPalette.of(context).mutedText,
                 ),
               ),
             ),
@@ -437,7 +449,10 @@ class _ProviderSectionState extends State<_ProviderSection> {
               padding: const EdgeInsets.only(top: 4.0),
               child: Text(
                 '${availableModels.length} model(s) available',
-                style: const TextStyle(fontSize: 11.0, color: Colors.green),
+                style: TextStyle(
+                  fontSize: AppPalette.of(context).smallFontSize,
+                  color: AppPalette.of(context).typeBool,
+                ),
               ),
             ),
           if (error != null)
@@ -445,7 +460,10 @@ class _ProviderSectionState extends State<_ProviderSection> {
               padding: const EdgeInsets.only(top: 4.0),
               child: Text(
                 error,
-                style: const TextStyle(fontSize: 11.0, color: Colors.red),
+                style: TextStyle(
+                  fontSize: AppPalette.of(context).smallFontSize,
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
             ),
         ],
@@ -493,12 +511,15 @@ class _CustomEndpointField extends StatelessWidget {
               TextButton(onPressed: onApply, child: const Text('Apply')),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.only(top: 4.0),
+          Padding(
+            padding: const EdgeInsets.only(top: 4.0),
             child: Text(
               'A local model (Ollama, LM Studio) keeps your schema on this '
               'machine. Leave its key empty if the server needs none.',
-              style: TextStyle(fontSize: 11.0, color: Colors.grey),
+              style: TextStyle(
+                fontSize: AppPalette.of(context).smallFontSize,
+                color: AppPalette.of(context).mutedText,
+              ),
             ),
           ),
         ],

@@ -26,12 +26,17 @@ class _JsonInputState extends State<_JsonInput> {
     final raw = widget.value ?? '';
     _text = _pretty(raw);
     _validate(_text);
-    if (_text != raw) {
-      // Push the formatted text up so saving doesn't have to look at
-      // the raw value.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onChanged(_text);
-      });
+  }
+
+  @override
+  void didUpdateWidget(covariant _JsonInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) {
+      final raw = widget.value ?? '';
+      if (raw != _text) {
+        _text = _pretty(raw);
+        _validate(_text);
+      }
     }
   }
 
@@ -118,7 +123,7 @@ class _JsonInputState extends State<_JsonInput> {
             child: Text(
               _error!,
               style: TextStyle(
-                color: const Color(0xFF8B0000),
+                color: Theme.of(context).colorScheme.error,
                 fontSize: palette.smallFontSize,
                 fontFamily: palette.uiFontFamily,
               ),

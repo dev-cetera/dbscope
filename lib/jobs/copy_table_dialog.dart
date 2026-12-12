@@ -106,7 +106,6 @@ class _CopyTableDialogState extends State<CopyTableDialog> {
           InstantDropdown(
             decoration: const InputDecoration(
               labelText: 'Target connection',
-              border: OutlineInputBorder(),
             ),
             isExpanded: true,
             items: [
@@ -129,7 +128,6 @@ class _CopyTableDialogState extends State<CopyTableDialog> {
                     controller: _schemaController,
                     decoration: const InputDecoration(
                       labelText: 'Target schema',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -142,7 +140,6 @@ class _CopyTableDialogState extends State<CopyTableDialog> {
                     controller: _tableController,
                     decoration: const InputDecoration(
                       labelText: 'Target table',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -153,7 +150,6 @@ class _CopyTableDialogState extends State<CopyTableDialog> {
           InstantDropdown(
             decoration: const InputDecoration(
               labelText: 'Mode',
-              border: OutlineInputBorder(),
             ),
             isExpanded: true,
             items: [

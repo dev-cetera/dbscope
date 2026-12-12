@@ -48,6 +48,9 @@ class _ProxyEntry {
   /// it on teardown).
   var assignedIp = false;
 
+  /// True when an owned proxy process has already exited.
+  var exited = false;
+
   /// Completes when the proxy is usable (or with an error if startup failed).
   /// Concurrent acquirers await this instead of racing a second launch.
   Future<void>? ready;
@@ -81,7 +84,7 @@ class CloudSqlProxyManager {
   }) {
     final key = config.proxyKey;
     final existing = _entries[key];
-    if (existing != null) {
+    if (existing != null && !existing.exited) {
       existing.refCount++;
       // Await the same startup the first caller kicked off. If it failed,
       // give this caller the error and undo the ref bump.
@@ -186,6 +189,14 @@ class CloudSqlProxyManager {
       ]);
       entry.process = proc;
       entry.owned = true;
+      unawaited(
+        proc.exitCode.whenComplete(() {
+          entry.exited = true;
+          if (identical(_entries[config.proxyKey], entry) && entry.refCount <= 0) {
+            _entries.remove(config.proxyKey);
+          }
+        }),
+      );
       proc.stdout.transform(utf8.decoder).listen(entry.log.write);
       proc.stderr.transform(utf8.decoder).listen(entry.log.write);
 

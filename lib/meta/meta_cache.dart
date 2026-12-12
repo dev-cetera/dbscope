@@ -110,6 +110,7 @@ class MetadataCache extends ChangeNotifier {
   final Map<String, MetaSnapshot> _snapshots = {};
   final Map<String, _LoadArgs> _lastArgs = {};
   final Map<String, Future<void>> _inFlight = {};
+  final Map<String, int> _generations = {};
   final Expando<String> _profileOfExecutor = Expando('metaProfile');
 
   /// Called after a reload so other windows refresh too. Wired by the
@@ -151,10 +152,15 @@ class MetadataCache extends ChangeNotifier {
           previousArgs.profile.toJson().toString() == profile.toJson().toString();
       if (same) return existing;
       // Different executor (a reconnect) or settings: the running load
-      // answers an old question. Run a fresh one after it, so the newest
-      // arguments always win.
-      return existing.then((_) => load(profile, executor));
+      // answers an old question. Run a fresh one after it, even if the old
+      // load throws (e.g. its executor was killed during reconnect).
+      return existing.then(
+        (_) => _loadLatest(profile.id, profile, executor),
+        onError: (Object _, StackTrace _) => _loadLatest(profile.id, profile, executor),
+      );
     }
+    final generation = (_generations[profile.id] ?? 0) + 1;
+    _generations[profile.id] = generation;
     final previous = _snapshots[profile.id];
     if (previous == null) {
       _snapshots[profile.id] = MetaSnapshot.loading(
@@ -166,11 +172,21 @@ class MetadataCache extends ChangeNotifier {
     // A block body on purpose: `remove` returns this very future, and
     // whenComplete waits on any future its callback returns — returning it
     // would make the load wait on itself forever.
-    final future = _load(profile, executor, previous?.viewAsRoleIds).whenComplete(() {
+    final future = _load(profile, executor, previous?.viewAsRoleIds, generation).whenComplete(() {
       unawaited(_inFlight.remove(profile.id));
     });
     _inFlight[profile.id] = future;
     return future;
+  }
+
+  Future<void> _loadLatest(
+    String profileId,
+    ConnectionProfile fallbackProfile,
+    DbExecutor fallbackExecutor,
+  ) {
+    final latest = _lastArgs[profileId];
+    if (latest == null) return Future.value();
+    return load(latest.profile, latest.executor);
   }
 
   /// Reloads with the last profile/executor, then tells other windows.
@@ -189,7 +205,9 @@ class MetadataCache extends ChangeNotifier {
   }
 
   void invalidate(String profileId) {
+    _generations[profileId] = (_generations[profileId] ?? 0) + 1;
     _lastArgs.remove(profileId);
+    _ceilings.remove(profileId);
     if (_snapshots.remove(profileId) != null) notifyListeners();
   }
 
@@ -234,6 +252,7 @@ class MetadataCache extends ChangeNotifier {
     ConnectionProfile profile,
     DbExecutor executor,
     Set<String>? viewAsRoleIds,
+    int generation,
   ) async {
     final settings = profile.metadata;
     final sqlite = executor.dialect == SqlDialect.sqlite;
@@ -310,6 +329,7 @@ class MetadataCache extends ChangeNotifier {
       );
       ceilings = await _privilegeCeilings(executor);
     }
+    if (_generations[profile.id] != generation) return;
     _ceilings[profile.id] = ceilings;
 
     final policy = _resolvePolicy(

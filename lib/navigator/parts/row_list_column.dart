@@ -46,6 +46,7 @@ class _RowListColumnState extends State<RowListColumn> {
   void didUpdateWidget(covariant RowListColumn oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.step.id != widget.step.id) {
+      _filterDebounce?.cancel();
       _filterController.text = widget.step.filterPattern;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_loadIfNeeded());
@@ -527,7 +528,6 @@ class _RowListColumnState extends State<RowListColumn> {
                       style: const TextStyle(fontSize: 11.0),
                       decoration: const InputDecoration(
                         isDense: true,
-                        border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 6.0,
                           vertical: 6.0,
@@ -569,7 +569,6 @@ class _RowListColumnState extends State<RowListColumn> {
                             hintText: 'regex…',
                             isDense: true,
                             prefixIcon: Icon(Icons.search, size: 14.0),
-                            border: OutlineInputBorder(),
                             contentPadding: EdgeInsets.symmetric(
                               horizontal: 6.0,
                               vertical: 6.0,
@@ -659,20 +658,27 @@ class _RowListColumnState extends State<RowListColumn> {
                           Icon(
                             Icons.vpn_key,
                             size: 11.0,
-                            color: theme.colorScheme.primary,
+                            color: isSel
+                                ? theme.colorScheme.onPrimaryContainer
+                                : theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 6.0),
                           Expanded(
                             child: Text(
                               _rowLabel(row, data.columns),
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontFamily: 'Menlo',
+                                fontFamily: AppPalette.of(context).monoFontFamily,
+                                color: isSel ? theme.colorScheme.onPrimaryContainer : null,
                                 fontWeight: isSel ? FontWeight.w600 : null,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const Icon(Icons.chevron_right, size: 14.0),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 14.0,
+                            color: isSel ? theme.colorScheme.onPrimaryContainer : null,
+                          ),
                         ],
                       ),
                     ),

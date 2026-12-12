@@ -33,16 +33,28 @@ class _ConnectionPicker extends StatelessWidget {
                 ),
               ),
               if (savedProfile.readOnly)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4.0,
-                    vertical: 1.0,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(2.0),
-                  ),
-                  child: const Text('RO', style: TextStyle(fontSize: 9)),
+                Builder(
+                  builder: (badgeContext) {
+                    final badgeTheme = Theme.of(badgeContext);
+                    final badgePalette = AppPalette.of(badgeContext);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4.0,
+                        vertical: 1.0,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeTheme.colorScheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(badgePalette.cornerRadius),
+                      ),
+                      child: Text(
+                        'RO',
+                        style: TextStyle(
+                          fontSize: 9.0,
+                          color: badgeTheme.colorScheme.onTertiaryContainer,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -190,7 +202,9 @@ class _ConnectionPicker extends StatelessWidget {
             size: 16.0,
             color: profile == null
                 ? theme.hintColor
-                : (registry.isConnected ? Colors.green : Colors.orange),
+                : (registry.isConnected
+                      ? AppPalette.of(context).typeBool
+                      : AppPalette.of(context).typeString),
           ),
           const SizedBox(width: 6.0),
           Expanded(

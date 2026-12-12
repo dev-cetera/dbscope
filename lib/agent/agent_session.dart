@@ -4,6 +4,8 @@
 // plain callbacks, so the loop is tested with a scripted broker
 // (test/agent_session_test.dart).
 
+import 'dart:async';
+
 import '../ai/provider.dart';
 
 /// One thing the agent can do. [definition] is what the model sees; [run]
@@ -101,47 +103,62 @@ class AgentSession {
     }
 
     final byName = {for (final tool in tools) tool.name: tool};
+    var cancelled = false;
+    if (abortTrigger != null) {
+      unawaited(abortTrigger.whenComplete(() => cancelled = true));
+    }
+    final historyStart = _history.length;
     _history.add(AiMessage.user(text));
     record(AgentUserEntry(text));
-    for (var turn = 0; turn < kAgentMaxTurns; turn++) {
-      final done = await broker.chatWithMeta(
-        apiKey: apiKey,
-        model: model,
-        request: ChatRequest(
-          system: system,
-          messages: List.of(_history),
-          tools: [for (final tool in tools) tool.definition],
-        ),
-        abortTrigger: abortTrigger,
-      );
-      if (done.toolCalls.isEmpty) {
-        final reply = done.isRefusal && done.text.trim().isEmpty
-            ? 'The model declined to answer.'
-            : done.text.trim();
-        _history.add(AiMessage.assistant(reply));
-        record(AgentReplyEntry(reply));
-        return reply;
-      }
-      _history.add(AiMessage.assistantToolCalls(done.toolCalls, content: done.text));
-      for (final call in done.toolCalls) {
-        final (result, isError) = await _runTool(byName[call.name], call);
-        _history.add(
-          AiMessage.toolResult(toolCallId: call.id, content: result, isError: isError),
-        );
-        record(
-          AgentToolEntry(
-            name: call.name,
-            arguments: call.arguments,
-            result: result,
-            isError: isError,
+    try {
+      for (var turn = 0; turn < kAgentMaxTurns; turn++) {
+        if (cancelled) throw const AiAbortedException();
+        final done = await broker.chatWithMeta(
+          apiKey: apiKey,
+          model: model,
+          request: ChatRequest(
+            system: system,
+            messages: List.of(_history),
+            tools: [for (final tool in tools) tool.definition],
           ),
+          abortTrigger: abortTrigger,
         );
+        if (done.toolCalls.isEmpty) {
+          final reply = done.isRefusal && done.text.trim().isEmpty
+              ? 'The model declined to answer.'
+              : done.text.trim();
+          _history.add(AiMessage.assistant(reply));
+          record(AgentReplyEntry(reply));
+          return reply;
+        }
+        _history.add(AiMessage.assistantToolCalls(done.toolCalls, content: done.text));
+        for (final call in done.toolCalls) {
+          if (cancelled) throw const AiAbortedException();
+          final (result, isError) = await _runTool(byName[call.name], call);
+          _history.add(
+            AiMessage.toolResult(toolCallId: call.id, content: result, isError: isError),
+          );
+          record(
+            AgentToolEntry(
+              name: call.name,
+              arguments: call.arguments,
+              result: result,
+              isError: isError,
+            ),
+          );
+        }
       }
+      throw StateError(
+        'The agent was still working after $kAgentMaxTurns steps, so it was '
+        'stopped. Ask for something smaller.',
+      );
+    } catch (_) {
+      // Keep _history structurally valid for the next send(): never leave a
+      // dangling user message or an assistantToolCalls without matching
+      // toolResult entries (providers reject that with HTTP 400).
+      _history.length = historyStart;
+      rethrow;
     }
-    throw StateError(
-      'The agent was still working after $kAgentMaxTurns steps, so it was '
-      'stopped. Ask for something smaller.',
-    );
   }
 
   static Future<(String, bool)> _runTool(AgentTool? tool, AiToolCall call) async {

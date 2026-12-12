@@ -169,7 +169,6 @@ Future<Map<String, Object?>?> showInputsDialog(
                       decoration: InputDecoration(
                         labelText: i.prompt,
                         isDense: true,
-                        border: const OutlineInputBorder(),
                       ),
                       onSubmitted: (_) => submit(),
                     ),
@@ -441,7 +440,6 @@ Future<void> showEditDescriptionDialog(
                 autofocus: true,
                 minLines: 3,
                 maxLines: 8,
-                decoration: const InputDecoration(border: OutlineInputBorder()),
               ),
             ),
             const SizedBox(height: 8.0),

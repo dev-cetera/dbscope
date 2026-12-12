@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'palette.dart';
+
 /// A panel-shaped container: a header bar (icon + title + subtitle +
 /// trailing actions), an optional filter strip, a divider, and a body.
 ///
@@ -104,7 +106,7 @@ class PanelHeader extends StatelessWidget {
                     subtitle!,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.hintColor,
-                      fontFamily: 'Menlo',
+                      fontFamily: AppPalette.of(context).monoFontFamily,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

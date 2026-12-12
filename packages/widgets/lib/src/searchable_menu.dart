@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'field_name.dart';
+import 'palette.dart';
 
 /// One row in a [showSearchableMenu]. [searchKey] is the text matched
 /// against the filter; [child] is what renders. [value] is what
@@ -100,12 +101,16 @@ class _SearchablePopup<T> extends StatefulWidget {
 class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
   final _filterController = TextEditingController();
   final _filterFocus = FocusNode();
+  final _scrollController = ScrollController();
   var _filter = '';
-  var _highlight = 0;
+  var _highlight = -1;
+
+  static const _kEstimatedRowHeight = 32.0;
 
   @override
   void initState() {
     super.initState();
+    _highlight = _firstSelectable(_matches);
     // Autofocus after the route's enter transition so the keystrokes
     // that opened the menu don't get captured by the field.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -117,7 +122,15 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
   void dispose() {
     _filterController.dispose();
     _filterFocus.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  static int _firstSelectable<T>(List<SearchableMenuItem<T>> items) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].value != null && items[i].enabled) return i;
+    }
+    return -1;
   }
 
   List<SearchableMenuItem<T>> get _matches {
@@ -141,7 +154,20 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
               0,
               selectable.length - 1,
             );
-    setState(() => _highlight = selectable[next]);
+    final nextIndex = selectable[next];
+    setState(() => _highlight = nextIndex);
+    if (_scrollController.hasClients) {
+      final top = nextIndex * _kEstimatedRowHeight;
+      final bottom = top + _kEstimatedRowHeight;
+      final pos = _scrollController.position;
+      if (top < pos.pixels) {
+        _scrollController.jumpTo(top.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      } else if (bottom > pos.pixels + pos.viewportDimension) {
+        _scrollController.jumpTo(
+          (bottom - pos.viewportDimension).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+        );
+      }
+    }
   }
 
   void _selectHighlight() {
@@ -155,6 +181,7 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     final matches = _matches;
     return Stack(
       children: [
@@ -169,9 +196,13 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
           left: widget.anchor.dx,
           top: widget.anchor.dy,
           child: Material(
-            elevation: 8.0,
-            borderRadius: BorderRadius.circular(6.0),
-            color: theme.colorScheme.surface,
+            elevation: palette.isBevel ? 2.0 : 8.0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(palette.cornerRadius),
+              side: BorderSide(color: palette.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            color: palette.surfaceRaised,
             child: SizedBox(
               width: widget.width,
               child: ConstrainedBox(
@@ -199,7 +230,6 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
                               hintText: widget.hint,
                               isDense: true,
                               prefixIcon: const Icon(Icons.search, size: 16.0),
-                              border: const OutlineInputBorder(),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 8.0,
                                 vertical: 8.0,
@@ -208,7 +238,7 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
                             onChanged: (text) {
                               setState(() {
                                 _filter = text;
-                                _highlight = 0;
+                                _highlight = _firstSelectable(_matches);
                               });
                             },
                           ),
@@ -226,6 +256,7 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
                                   ),
                                 )
                                 : ListView.builder(
+                                  controller: _scrollController,
                                   shrinkWrap: true,
                                   itemCount: matches.length,
                                   itemBuilder: (_, i) {
@@ -246,9 +277,7 @@ class _SearchablePopupState<T> extends State<_SearchablePopup<T>> {
                                         child: Container(
                                           color:
                                               highlighted && selectable
-                                                  ? theme.colorScheme.primaryContainer.withValues(
-                                                    alpha: 0.4,
-                                                  )
+                                                  ? palette.rowSelected
                                                   : null,
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 8.0,

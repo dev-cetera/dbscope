@@ -147,7 +147,9 @@ ThemeData buildWin95Theme({String? fontFamily}) {
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.surface,
-      shape: const RoundedRectangleBorder(),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: palette.borderStrong),
+      ),
       titleTextStyle: TextStyle(
         color: palette.text,
         fontFamily: palette.uiFontFamily,
@@ -155,6 +157,27 @@ ThemeData buildWin95Theme({String? fontFamily}) {
         fontWeight: FontWeight.bold,
       ),
       contentTextStyle: bodyText,
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.text,
+        side: BorderSide(color: palette.borderStrong),
+        shape: const RoundedRectangleBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+        minimumSize: const Size(0.0, 26.0),
+        textStyle: bodyText,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: palette.surface,
+        selectedBackgroundColor: _Win95Colors.titleBar,
+        foregroundColor: palette.text,
+        selectedForegroundColor: _Win95Colors.titleBarText,
+        side: BorderSide(color: palette.borderStrong),
+        shape: const RoundedRectangleBorder(),
+        textStyle: bodyText,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

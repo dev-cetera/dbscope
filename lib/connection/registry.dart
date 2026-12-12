@@ -23,6 +23,7 @@ class _ConnState {
   ConnectionProfile profile;
   DbExecutor? executor;
   var isConnecting = false;
+  var generation = 0;
   bool isReadOnlyOverride;
   String? lastError;
 
@@ -376,6 +377,8 @@ class ConnectionRegistry extends ChangeNotifier {
     // (and the metadata Expando) still point at. Reconnecting is
     // disconnect + connect.
     if (state.isConnecting || state.isConnected) return;
+    final gen = ++state.generation;
+    bool isStale() => !identical(_states[state.profile.id], state) || state.generation != gen;
     state.isConnecting = true;
     state.lastError = null;
     notifyListeners();
@@ -393,6 +396,7 @@ class ConnectionRegistry extends ChangeNotifier {
       // nothing stored here, so this is a harmless no-op for them.
       if (profile.password.isEmpty && _profileClient != null) {
         final pw = await _profileClient!.password(profile.id);
+        if (isStale()) return;
         if (pw.isNotEmpty) {
           profile = profile.copyWith(password: pw);
           state.profile = profile;
@@ -406,15 +410,27 @@ class ConnectionRegistry extends ChangeNotifier {
       // the awaits.
       // ignore: use_build_context_synchronously
       final opened = await plugin.open(profile, context: mountedContext);
+      if (isStale()) {
+        unawaited(opened.executor.close().catchError((Object _) {}));
+        return;
+      }
       if (opened.updatedProfile != null) {
         state.profile = opened.updatedProfile!;
         // Persist plugin-driven mutations (e.g. new refresh-token blob).
         try {
           await _profileClient?.upsert(opened.updatedProfile!);
         } catch (_) {}
+        if (isStale()) {
+          unawaited(opened.executor.close().catchError((Object _) {}));
+          return;
+        }
       }
       if (state.effectiveReadOnly && opened.executor.capabilities.sessionReadOnly) {
         await opened.executor.setReadOnly(readOnly: true);
+        if (isStale()) {
+          unawaited(opened.executor.close().catchError((Object _) {}));
+          return;
+        }
       }
       // Schema metadata (descriptions, access control, …) loads before the
       // connection is marked connected: the catalog filters through the
@@ -428,6 +444,10 @@ class ConnectionRegistry extends ChangeNotifier {
         await opened.executor.close();
         rethrow;
       }
+      if (isStale()) {
+        unawaited(opened.executor.close().catchError((Object _) {}));
+        return;
+      }
       final previous = state.executor;
       state.executor = opened.executor;
       // A dead executor left from a dropped connection: release whatever
@@ -440,16 +460,22 @@ class ConnectionRegistry extends ChangeNotifier {
       // round-trip walk every time.
       DbmlCache.instance.warm(state.profile.id, opened.executor);
     } catch (e) {
-      state.lastError = e.toString();
-      state.executor = null;
+      if (!isStale()) {
+        state.lastError = e.toString();
+        state.executor = null;
+      }
     } finally {
-      state.isConnecting = false;
+      if (state.generation == gen) {
+        state.isConnecting = false;
+      }
       notifyListeners();
     }
   }
 
   Future<void> _closeState(_ConnState? state) async {
     if (state == null) return;
+    state.generation++;
+    state.isConnecting = false;
     final executor = state.executor;
     state.executor = null;
     if (executor != null) {
@@ -471,6 +497,8 @@ class ConnectionRegistry extends ChangeNotifier {
     if (id == null) return;
     final state = _states[id];
     if (state == null) return;
+    state.generation++;
+    state.isConnecting = false;
     final executor = state.executor;
     state.executor = null;
     if (executor != null) {

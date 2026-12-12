@@ -1,5 +1,6 @@
 import 'package:dbscope/connection/profile.dart';
 import 'package:flutter/material.dart';
+import 'package:widgets/widgets.dart';
 
 import 'plugin.dart' show kPgProxyKind;
 import 'sign_in.dart';
@@ -150,20 +151,21 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
                   validator: _validateRequired,
                 ),
                 const SizedBox(height: 8.0),
-                DropdownButtonFormField<PgProxySignIn>(
-                  initialValue: _signIn,
+                InstantDropdown(
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Sign in with'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: PgProxySignIn.databaseLogin,
-                      child: Text('Database user and password'),
+                  items: [
+                    InstantDropdownItem(
+                      label: 'Database user and password',
+                      selected: _signIn == PgProxySignIn.databaseLogin,
+                      onSelected: () => setState(() => _signIn = PgProxySignIn.databaseLogin),
                     ),
-                    DropdownMenuItem(
-                      value: PgProxySignIn.accessToken,
-                      child: Text('Access token'),
+                    InstantDropdownItem(
+                      label: 'Access token',
+                      selected: _signIn == PgProxySignIn.accessToken,
+                      onSelected: () => setState(() => _signIn = PgProxySignIn.accessToken),
                     ),
                   ],
-                  onChanged: (signIn) => setState(() => _signIn = signIn!),
                 ),
                 ...switch (_signIn) {
                   PgProxySignIn.databaseLogin => _databaseLoginFields(),
@@ -259,24 +261,26 @@ class _PgProxyDialogState extends State<_PgProxyDialog> {
       obscureText: true,
     ),
     const SizedBox(height: 8.0),
-    DropdownButtonFormField<SslMode>(
-      initialValue: _ssl,
+    InstantDropdown(
+      isExpanded: true,
       decoration: const InputDecoration(labelText: 'SSL mode'),
-      items: const [
-        DropdownMenuItem(
-          value: SslMode.disable,
-          child: Text('disable'),
+      items: [
+        InstantDropdownItem(
+          label: 'disable',
+          selected: _ssl == SslMode.disable,
+          onSelected: () => setState(() => _ssl = SslMode.disable),
         ),
-        DropdownMenuItem(
-          value: SslMode.require,
-          child: Text('require'),
+        InstantDropdownItem(
+          label: 'require',
+          selected: _ssl == SslMode.require,
+          onSelected: () => setState(() => _ssl = SslMode.require),
         ),
-        DropdownMenuItem(
-          value: SslMode.verifyFull,
-          child: Text('verify-full'),
+        InstantDropdownItem(
+          label: 'verify-full',
+          selected: _ssl == SslMode.verifyFull,
+          onSelected: () => setState(() => _ssl = SslMode.verifyFull),
         ),
       ],
-      onChanged: (mode) => setState(() => _ssl = mode ?? SslMode.require),
     ),
   ];
 }

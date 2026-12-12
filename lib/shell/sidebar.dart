@@ -45,12 +45,13 @@ class SidebarFocusController {
   }
 
   void requestFilterFocus() {
-    final focusNode = _filterFocus;
-    if (focusNode == null) return;
-    // Defer to after the current frame so the sidebar has rebuilt
-    // (e.g. when we just toggled visibility on).
+    // Defer to after the current frame so the sidebar has rebuilt and
+    // attached its FocusNode (e.g. when we just toggled visibility on).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      focusNode.requestFocus();
+      final focusNode = _filterFocus;
+      if (focusNode != null && focusNode.canRequestFocus) {
+        focusNode.requestFocus();
+      }
     });
   }
 }
@@ -273,7 +274,6 @@ class _SidebarState extends State<Sidebar> {
                   hintText: 'Filter tables… (Cmd+F)',
                   isDense: true,
                   prefixIcon: const Icon(Icons.search, size: 18.0),
-                  border: const OutlineInputBorder(),
                   suffixIcon: _filter.isEmpty
                       ? null
                       : IconButton(

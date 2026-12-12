@@ -51,7 +51,7 @@ class _EnvDialogState extends State<EnvDialog> {
 
   Future<void> _browse() async {
     final file = await openFile();
-    if (file == null) return;
+    if (file == null || !mounted) return;
     _pathController.text = file.path;
     await _check();
   }
@@ -189,30 +189,35 @@ class _EnvStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final theme = Theme.of(context);
     final names = shellEnv.names;
     final (String message, Color color) = switch (shellEnv.status) {
       ShellEnvStatus.loaded => (
         '${names.length} variable(s) read from ${shellEnv.resolvedPath}',
-        Colors.green,
+        palette.typeBool,
       ),
       ShellEnvStatus.missing => (
         'No file at ${shellEnv.resolvedPath}',
-        Colors.orange,
+        palette.typeString,
       ),
       ShellEnvStatus.unreadable => (
         'Could not read ${shellEnv.resolvedPath}: ${shellEnv.error}',
-        Colors.red,
+        theme.colorScheme.error,
       ),
       ShellEnvStatus.unsupported => (
         'No default env file on this platform — set one above.',
-        Colors.orange,
+        palette.typeString,
       ),
-      ShellEnvStatus.notLoaded => ('Not loaded yet.', Colors.grey),
+      ShellEnvStatus.notLoaded => ('Not loaded yet.', palette.mutedText),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(message, style: TextStyle(fontSize: 12.0, color: color)),
+        Text(
+          message,
+          style: TextStyle(fontSize: palette.bodyFontSize, color: color),
+        ),
         if (names.isNotEmpty) ...[
           const SizedBox(height: 8.0),
           // Names only — the values are secrets.

@@ -316,7 +316,7 @@ Future<void> showChecks(BuildContext context) async {
                       ? (checkResult.check.severity == CheckSeverity.info
                             ? theme.hintColor
                             : theme.colorScheme.error)
-                      : Colors.green,
+                      : AppPalette.of(dialogContext).typeBool,
                 ),
                 title: Text(checkResult.check.label),
                 subtitle: Text(
@@ -438,7 +438,6 @@ Future<void> showMetadataSettings(BuildContext context) async {
                         'Postgres schema (default dbscope) / SQLite prefix '
                         '(default _dbscope_)',
                     isDense: true,
-                    border: OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -454,7 +453,6 @@ Future<void> showMetadataSettings(BuildContext context) async {
                       decoration: const InputDecoration(
                         labelText: 'Metadata file (YAML or JSON), optional',
                         isDense: true,
-                        border: OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -470,7 +468,7 @@ Future<void> showMetadataSettings(BuildContext context) async {
                         ),
                       ],
                     );
-                    if (file != null) {
+                    if (file != null && dialogContext.mounted) {
                       setState(() => pathController.text = file.path);
                     }
                   },
@@ -489,7 +487,6 @@ Future<void> showMetadataSettings(BuildContext context) async {
                       'Matched against user:<email> role members. Claimed '
                       'identity is guardrails only.',
                   isDense: true,
-                  border: OutlineInputBorder(),
                 ),
               ),
             ),

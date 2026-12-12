@@ -43,7 +43,9 @@ Future<void> sendToAgent({
       throw const _AgentError('Your role on this connection cannot use AI features.');
     }
     final settings = await AiSettingsStore.instance.load();
+    if (token.isCancelled) return;
     final session = tab.session ??= await _newSession(settings, executor.kind);
+    if (token.isCancelled) return;
     final tools = [
       ...databaseTools(
         executor: executor,

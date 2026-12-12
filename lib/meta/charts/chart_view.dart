@@ -182,7 +182,9 @@ class _MetaChartCardState extends State<MetaChartCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: MetaChartPlot(type: widget.chart.type, data: _data!)),
+            Expanded(
+              child: MetaChartPlot(type: widget.chart.type, data: _data!),
+            ),
             if (_data!.sampledRows != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4.0),
@@ -201,7 +203,7 @@ class _MetaChartCardState extends State<MetaChartCard> {
       decoration: BoxDecoration(
         color: palette.surfaceRaised,
         border: Border.all(color: palette.border),
-        borderRadius: BorderRadius.circular(4.0),
+        borderRadius: BorderRadius.circular(palette.cornerRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

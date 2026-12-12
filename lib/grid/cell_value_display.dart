@@ -119,7 +119,7 @@ class CellValueDisplay extends StatelessWidget {
             margin: const EdgeInsets.only(right: 6.0),
             decoration: BoxDecoration(
               color: Color(swatch),
-              borderRadius: BorderRadius.circular(2.0),
+              borderRadius: BorderRadius.circular(palette.isBevel ? 0.0 : 2.0),
               border: Border.all(color: palette.text.withValues(alpha: 0.3)),
             ),
           ),
@@ -246,11 +246,9 @@ class _LinkButton extends StatelessWidget {
     final choice = await showMenu<_LinkChoice>(
       context: context,
       popUpAnimationStyle: kInstantPopUp,
-      position: RelativeRect.fromLTRB(
-        position.dx,
-        position.dy + size.height,
-        position.dx + size.width,
-        position.dy + size.height + 1,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(position.dx, position.dy + size.height, size.width, 0.0),
+        Offset.zero & overlay.size,
       ),
       items: items,
     );

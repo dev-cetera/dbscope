@@ -81,8 +81,21 @@ class _ColumnInputState extends State<ColumnInput> {
   @override
   void initState() {
     super.initState();
-    _isNull = false;
+    _isNull = widget.policy.nullable && widget.value == null;
     _lastNonNullValue = widget.value;
+  }
+
+  @override
+  void didUpdateWidget(covariant ColumnInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value || widget.policy != oldWidget.policy) {
+      if (widget.value != null) {
+        _isNull = false;
+        _lastNonNullValue = widget.value;
+      } else if (widget.policy.nullable) {
+        _isNull = true;
+      }
+    }
   }
 
   void _setNull(bool toNull) {

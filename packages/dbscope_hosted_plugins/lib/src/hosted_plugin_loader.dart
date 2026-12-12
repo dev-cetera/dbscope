@@ -144,12 +144,14 @@ class HostedPluginLoader extends ChangeNotifier {
     try {
       fresh = await _fetch(saved.sourceUrl);
     } on Exception catch (e) {
+      if (!_installed.contains(saved)) return;
       _addProblem(
         saved,
         'It could not be refreshed, so dbscope is using the copy saved earlier. $e',
       );
       return;
     }
+    if (!_installed.contains(saved)) return;
     if (fresh.id != saved.id) {
       _addProblem(
         saved,
@@ -159,6 +161,7 @@ class HostedPluginLoader extends ChangeNotifier {
       return;
     }
     final index = _installed.indexOf(saved);
+    if (index < 0) return;
     _unregister(saved);
     _installed.removeAt(index);
     _register(fresh, at: index);

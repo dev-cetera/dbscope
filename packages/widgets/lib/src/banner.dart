@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'palette.dart';
+
 /// Severity of an [AppBanner]. Controls background and foreground colors.
 enum BannerSeverity {
   /// Quiet hint (`surfaceContainerHigh` + body text). For inline help text
@@ -34,6 +36,7 @@ class AppBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     final (background, foreground) = switch (severity) {
       BannerSeverity.hint => (
         theme.colorScheme.surfaceContainerHigh,
@@ -59,7 +62,7 @@ class AppBanner extends StatelessWidget {
         message,
         style: TextStyle(
           color: foreground,
-          fontSize: dense ? 11 : 12,
+          fontSize: dense ? palette.smallFontSize : palette.bodyFontSize,
           fontWeight: severity == BannerSeverity.hint ? FontWeight.normal : FontWeight.w600,
           height: 1.2,
         ),

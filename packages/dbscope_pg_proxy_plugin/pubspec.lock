@@ -1008,7 +1008,7 @@ packages:
     source: hosted
     version: "3.0.3"
   widgets:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../widgets"
       relative: true

@@ -38,8 +38,19 @@ class ReferenceColumns extends ChangeNotifier {
   ColumnReference? referenceFor(String column) => references.byColumn[column];
 
   /// The choice source for [reference], loaded once per column.
-  Future<ReferenceChoicesLoad> choicesFor(ColumnReference reference) =>
-      _loads[reference.column] ??= loadChoices(reference);
+  Future<ReferenceChoicesLoad> choicesFor(ColumnReference reference) {
+    final existing = _loads[reference.column];
+    if (existing != null) return existing;
+    late final Future<ReferenceChoicesLoad> future;
+    future = loadChoices(reference).catchError((Object error, StackTrace stack) {
+      if (identical(_loads[reference.column], future)) {
+        unawaited(_loads.remove(reference.column));
+      }
+      Error.throwWithStackTrace(error, stack);
+    });
+    _loads[reference.column] = future;
+    return future;
+  }
 
   /// The labels of the keys in [value], a cell of [column], joined with
   /// ", ". Null while they are being looked up, or when none has a label.
@@ -77,6 +88,7 @@ class ReferenceColumns extends ChangeNotifier {
   /// Records labels a caller already read (the picker's choices), so cells
   /// showing those keys need no lookup.
   void remember(String column, Iterable<ReferenceChoice> choices) {
+    if (_disposed) return;
     final known = _labels[column] ??= {};
     for (final choice in choices) {
       known[choice.keyText] = choice.label;

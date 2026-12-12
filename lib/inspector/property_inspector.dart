@@ -252,12 +252,16 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
   void didUpdateWidget(covariant PropertyFieldRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A different row now owns this field. An editor left open would save
-    // the old row's text through the new selection, so drop it.
-    if (_editing && !_sameRow(oldWidget, widget)) {
-      _editing = false;
-      _initial = widget.value;
-      _pending = widget.value;
-      return;
+    // the old row's text through the new selection, so drop it, along with
+    // any AI explanation for the previous row.
+    if (!_sameRow(oldWidget, widget)) {
+      _aiInfo.dismiss();
+      if (_editing) {
+        _editing = false;
+        _initial = widget.value;
+        _pending = widget.value;
+        return;
+      }
     }
     if (!_editing && oldWidget.value != widget.value) {
       _initial = widget.value;
@@ -304,11 +308,13 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
   }
 
   Future<void> _startJsonDialogEdit() async {
+    final before = widget;
     final result = await showJsonEditorDialog(
       context,
       columnName: widget.column.name,
       currentValue: jsonSourceOf(widget.value),
     );
+    if (!mounted || !_sameRow(before, widget)) return;
     if (result == null) return;
     if (result == widget.value) return;
     await widget.onSave(widget.policy, result);
@@ -334,7 +340,7 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
 
     return Container(
       decoration: BoxDecoration(
-        color: widget.isFollowed ? theme.colorScheme.primaryContainer : null,
+        color: widget.isFollowed ? theme.colorScheme.primary.withValues(alpha: 0.14) : null,
         border: Border(
           bottom: BorderSide(color: theme.dividerColor, width: 0.5),
         ),
@@ -609,20 +615,27 @@ class InboundRelationRow extends StatelessWidget {
               Icon(
                 Icons.subdirectory_arrow_right,
                 size: 12.0,
-                color: theme.colorScheme.secondary,
+                color: isSelected
+                    ? theme.colorScheme.onPrimaryContainer
+                    : theme.colorScheme.secondary,
               ),
               const SizedBox(width: 6.0),
               Expanded(
                 child: Text(
                   label,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Menlo',
+                    fontFamily: AppPalette.of(context).monoFontFamily,
+                    color: isSelected ? theme.colorScheme.onPrimaryContainer : null,
                     fontWeight: isSelected ? FontWeight.w600 : null,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 14.0),
+              Icon(
+                Icons.chevron_right,
+                size: 14.0,
+                color: isSelected ? theme.colorScheme.onPrimaryContainer : null,
+              ),
             ],
           ),
         ),

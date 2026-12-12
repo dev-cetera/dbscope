@@ -126,7 +126,6 @@ class _TableListColumnState extends State<TableListColumn> {
             hintText: 'Filter tables…',
             isDense: true,
             prefixIcon: Icon(Icons.search, size: 16.0),
-            border: OutlineInputBorder(),
           ),
           onChanged: (value) => setState(() => _filter = value.trim()),
         ),
@@ -227,7 +226,7 @@ class _TableEntry extends StatelessWidget {
     final backgroundColor = isSelected
         ? theme.colorScheme.primaryContainer
         : isRelated
-        ? theme.colorScheme.tertiaryContainer.withValues(alpha: 0.55)
+        ? theme.colorScheme.primary.withValues(alpha: 0.14)
         : Colors.transparent;
     return Semantics(
       container: true,
@@ -243,9 +242,11 @@ class _TableEntry extends StatelessWidget {
               Icon(
                 isView ? Icons.visibility_outlined : Icons.table_chart_outlined,
                 size: 12.0,
-                color: isView
+                color: isSelected
+                    ? theme.colorScheme.onPrimaryContainer
+                    : isView
                     ? theme.hintColor
-                    : isRelated && !isSelected
+                    : isRelated
                     ? theme.colorScheme.tertiary
                     : theme.colorScheme.secondary,
               ),
@@ -254,6 +255,7 @@ class _TableEntry extends StatelessWidget {
                 child: Text(
                   table.name,
                   style: theme.textTheme.bodySmall?.copyWith(
+                    color: isSelected ? theme.colorScheme.onPrimaryContainer : null,
                     fontWeight: isSelected || isRelated ? FontWeight.w600 : null,
                   ),
                   overflow: TextOverflow.ellipsis,
