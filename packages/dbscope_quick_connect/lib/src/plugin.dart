@@ -1,6 +1,6 @@
 import 'package:dbscope/connection/auto_connect.dart';
 import 'package:dbscope/plugins/dbscope_plugin.dart';
-import 'package:dbscope/shell/menu_spec.dart';
+import 'package:dbscope/shell/command_registry.dart';
 import 'package:http/http.dart' as http;
 
 import 'offer_fetcher.dart';
@@ -45,13 +45,17 @@ class QuickConnectPlugin extends DbscopePlugin {
       fetcher: QuickConnectFetcher(http.Client()),
       target: RegistryQuickConnectTarget(host.connections),
     );
-    host.menus.register(
-      MenuContribution(
-        menu: 'File',
-        build: (context) => MenuItemSpec(
-          label: 'Quick connect…',
-          onSelected: () => showQuickConnectDialog(context, quickConnect: quickConnect),
-        ),
+    host.commands.register(
+      CommandContribution(
+        menu: AppMenu.file.label,
+        build: () => [
+          KeyCommand(
+            id: 'quick_connect',
+            hiddenFrom: const {KeySurface.agents},
+            label: 'Quick connect…',
+            onRun: (_) => showQuickConnectDialog(appContext(), quickConnect: quickConnect),
+          ),
+        ],
       ),
     );
     host.overlays.register((_) => QuickConnectProblemBanner(quickConnect: quickConnect));

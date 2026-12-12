@@ -6,7 +6,7 @@ import '../db/plugin.dart';
 import '../grid/result_export.dart';
 import '../server/jobs/job.dart';
 import '../shell/app_overlay_registry.dart';
-import '../shell/menu_spec.dart';
+import '../shell/command_registry.dart';
 import '../shell/sidebar_table_actions.dart';
 import '../shell/theme_registry.dart';
 import '../tabs/tab_kind.dart';
@@ -18,7 +18,7 @@ abstract class DbscopeHost {
   ThemeRegistry get themes;
   ConnectionKindRegistry get connections;
   TabKindRegistry get tabs;
-  MenuContributionRegistry get menus;
+  CommandRegistry get commands;
   SidebarTableActionRegistry get sidebarActions;
   AiBrokerRegistry get aiBrokers;
   AppOverlayRegistry get overlays;
@@ -60,7 +60,7 @@ class _DefaultHost implements DbscopeHost {
   @override
   TabKindRegistry get tabs => TabKindRegistry.instance;
   @override
-  MenuContributionRegistry get menus => MenuContributionRegistry.instance;
+  CommandRegistry get commands => CommandRegistry.instance;
   @override
   SidebarTableActionRegistry get sidebarActions => SidebarTableActionRegistry.instance;
   @override

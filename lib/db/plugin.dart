@@ -53,7 +53,8 @@ abstract interface class LocalFileConnectionKind implements ConnectionKindPlugin
   /// The File-menu item, e.g. `Open .db file…`.
   String get openFileMenuLabel;
 
-  SingleActivator? get openFileShortcut;
+  /// Key chord strings for key_flow, e.g. `const ['meta+o']`.
+  List<String> get openFileKeys;
 
   /// Asks the user for a file. Returns the profile that opens it, or null
   /// when they cancelled.

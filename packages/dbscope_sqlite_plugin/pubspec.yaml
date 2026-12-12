@@ -15,6 +15,8 @@ dependencies:
   sqlite3: ^2.4.6
   # Bundles the native libsqlite3 that package:sqlite3 opens.
   sqlite3_flutter_libs: ^0.5.27
+  widgets:
+    path: ../widgets
 
 dev_dependencies:
   flutter_lints: ^6.0.0

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dbscope/plugins/dbscope_plugin.dart';
-import 'package:dbscope/shell/menu_spec.dart';
+import 'package:dbscope/shell/command_registry.dart';
 import 'package:dbscope/util/error_reporting.dart';
 import 'package:http/http.dart' as http;
 
@@ -36,26 +36,25 @@ class HostedPluginsPlugin extends DbscopePlugin {
       kindFor: (manifest, kind) =>
           HostedConnectionKind(manifest: manifest, spec: kind, http: hostedHttp, signIn: signIn),
     );
-    host.menus
-      ..register(
-        MenuContribution(
-          menu: 'File',
-          build: (context) => MenuItemSpec(
+    host.commands.register(
+      CommandContribution(
+        menu: AppMenu.file.label,
+        build: () => [
+          KeyCommand(
+            id: 'add_hosted_plugin',
+            hiddenFrom: const {KeySurface.agents},
             label: 'Add plugin from URL…',
-            onSelected: () => showAddPluginDialog(context, loader: loader),
+            onRun: (_) => showAddPluginDialog(appContext(), loader: loader),
           ),
-        ),
-      )
-      ..register(
-        MenuContribution(
-          menu: 'File',
-          startsGroup: false,
-          build: (context) => MenuItemSpec(
+          KeyCommand(
+            id: 'manage_hosted_plugins',
+            hiddenFrom: const {KeySurface.agents},
             label: 'Hosted plugins…',
-            onSelected: () => showManagePluginsDialog(context, loader: loader),
+            onRun: (_) => showManagePluginsDialog(appContext(), loader: loader),
           ),
-        ),
-      );
+        ],
+      ),
+    );
     host.overlays.register((_) => HostedPluginProblemsBanner(loader: loader));
     // Saved manifests register as soon as settings storage answers (before
     // main() restores the last connection, which waits on the same

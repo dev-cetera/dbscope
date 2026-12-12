@@ -30,6 +30,7 @@ import 'rpc/backend_client.dart';
 import 'rpc/isolate_transport.dart';
 import 'server/host.dart';
 import 'shell/app_state.dart';
+import 'shell/command_registry.dart';
 import 'shell/ui_prefs.dart';
 import 'shell/welcome_dialog.dart';
 import 'update/update_service.dart';

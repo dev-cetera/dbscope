@@ -1,7 +1,7 @@
 import 'package:dbscope/connection/profile.dart';
 import 'package:dbscope/db/plugin.dart';
 import 'package:dbscope/plugins/dbscope_plugin.dart';
-import 'package:dbscope/shell/menu_spec.dart';
+import 'package:dbscope/shell/command_registry.dart';
 import 'package:flutter/material.dart';
 
 import 'executor.dart';
@@ -22,13 +22,17 @@ class PglitePlugin extends DbscopePlugin {
   @override
   void register(DbscopeHost host) {
     host.connections.register(PgliteKindPlugin(PgliteServers.instance));
-    host.menus.register(
-      MenuContribution(
-        menu: 'File',
-        build: (context) => MenuItemSpec(
-          label: 'Save PGlite dump as…',
-          onSelected: () => saveActivePgliteDumpAs(context),
-        ),
+    host.commands.register(
+      CommandContribution(
+        menu: AppMenu.file.label,
+        build: () => [
+          KeyCommand(
+            id: 'save_pglite_dump',
+            hiddenFrom: const {KeySurface.agents},
+            label: 'Save PGlite dump as…',
+            onRun: (_) => saveActivePgliteDumpAs(appContext()),
+          ),
+        ],
       ),
     );
   }

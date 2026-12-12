@@ -6,8 +6,8 @@ import 'package:dbscope/grid/result_export.dart';
 import 'package:dbscope/plugins/dbscope_plugin.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:sqlite3/sqlite3.dart' as sq;
+import 'package:widgets/widgets.dart';
 
 import 'sqlite_executor.dart';
 import 'sqlite_result_export.dart';
@@ -93,8 +93,7 @@ class SqliteKindPlugin implements LocalFileConnectionKind {
   String get openFileMenuLabel => 'Open .db file…';
 
   @override
-  SingleActivator get openFileShortcut =>
-      const SingleActivator(LogicalKeyboardKey.keyO, meta: true);
+  List<String> get openFileKeys => const ['meta+o'];
 
   /// Pick a SQLite file and connect to it directly. The resulting profile
   /// is persisted (so it shows up in the connection list), with a name
@@ -195,28 +194,34 @@ class _SqliteConnectionDialogState extends State<SqliteConnectionDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Name'),
-                validator: _requiredValidator,
+              FieldName(
+                'Name',
+                child: TextFormField(
+                  controller: _name,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: _requiredValidator,
+                ),
               ),
               const SizedBox(height: 12.0),
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      controller: _path,
-                      decoration: const InputDecoration(
-                        labelText: 'Database file',
-                        hintText: '/path/to/your.db',
+                    child: FieldName(
+                      'Database file',
+                      child: TextFormField(
+                        controller: _path,
+                        decoration: const InputDecoration(
+                          labelText: 'Database file',
+                          hintText: '/path/to/your.db',
+                        ),
+                        validator: _requiredValidator,
                       ),
-                      validator: _requiredValidator,
                     ),
                   ),
                   const SizedBox(width: 8.0),
                   IconButton(
                     tooltip: 'Browse',
-                    icon: const Icon(Icons.folder_open),
+                    icon: const Icon(Icons.folder_open, semanticLabel: 'Browse'),
                     onPressed: _pickFile,
                   ),
                 ],
