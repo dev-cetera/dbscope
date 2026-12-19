@@ -59,12 +59,13 @@ class _ConnectionPicker extends StatelessWidget {
             ],
           ),
         ),
+      if (profiles.isNotEmpty) const SearchableMenuItem<_PickerAction>.divider(),
       const SearchableMenuItem<_PickerAction>(
         value: _PickerAction(_ActionKind.add),
         searchKey: 'add connection new',
         child: Row(
           children: [
-            Icon(Icons.add, size: 16.0),
+            Icon(Icons.add, size: 14.0),
             SizedBox(width: 8.0),
             Text('Add connection…'),
           ],
@@ -75,19 +76,20 @@ class _ConnectionPicker extends StatelessWidget {
         searchKey: 'refresh list reload',
         child: Row(
           children: [
-            Icon(Icons.refresh, size: 16.0),
+            Icon(Icons.refresh, size: 14.0),
             SizedBox(width: 8.0),
             Text('Refresh list'),
           ],
         ),
       ),
       if (profile != null) ...[
+        const SearchableMenuItem<_PickerAction>.divider(),
         SearchableMenuItem<_PickerAction>(
           value: _PickerAction(_ActionKind.edit, id: profile.id),
           searchKey: 'edit current settings',
           child: const Row(
             children: [
-              Icon(Icons.edit, size: 16.0),
+              Icon(Icons.edit_outlined, size: 14.0),
               SizedBox(width: 8.0),
               Text('Edit current…'),
             ],
@@ -100,7 +102,7 @@ class _ConnectionPicker extends StatelessWidget {
             children: [
               Icon(
                 registry.isReadOnly ? Icons.lock_open : Icons.lock_outline,
-                size: 16.0,
+                size: 14.0,
               ),
               const SizedBox(width: 8.0),
               Text(registry.isReadOnly ? 'Make read-write' : 'Make read-only'),
@@ -112,7 +114,7 @@ class _ConnectionPicker extends StatelessWidget {
           searchKey: 'remove delete current',
           child: const Row(
             children: [
-              Icon(Icons.delete_outline, size: 16.0),
+              Icon(Icons.delete_outline, size: 14.0),
               SizedBox(width: 8.0),
               Text('Remove current'),
             ],
@@ -123,7 +125,7 @@ class _ConnectionPicker extends StatelessWidget {
           searchKey: 'disconnect',
           child: Row(
             children: [
-              Icon(Icons.power_settings_new, size: 16.0),
+              Icon(Icons.power_settings_new, size: 14.0),
               SizedBox(width: 8.0),
               Text('Disconnect'),
             ],
@@ -190,23 +192,15 @@ class _ConnectionPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     final profile = registry.profile;
+    final statusColor = profile == null
+        ? palette.mutedText
+        : (registry.isConnected ? palette.typeBool : theme.colorScheme.error);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8.0, 8.0, 8.0, 8.0),
+      padding: const EdgeInsets.fromLTRB(8.0, 6.0, 6.0, 6.0),
       child: Row(
         children: [
-          Icon(
-            profile == null
-                ? Icons.power_settings_new
-                : (registry.isConnected ? Icons.check_circle : Icons.error_outline),
-            size: 16.0,
-            color: profile == null
-                ? theme.hintColor
-                : (registry.isConnected
-                      ? AppPalette.of(context).typeBool
-                      : AppPalette.of(context).typeString),
-          ),
-          const SizedBox(width: 6.0),
           Expanded(
             child: Builder(
               builder: (buttonContext) => Semantics(
@@ -214,43 +208,70 @@ class _ConnectionPicker extends StatelessWidget {
                 button: true,
                 label: 'Connections',
                 child: InkWell(
+                  borderRadius: BorderRadius.circular(palette.cornerRadius),
                   onTap: () {
                     final box = buttonContext.findRenderObject() as RenderBox?;
                     if (box == null) return;
                     final origin = box.localToGlobal(
-                      Offset(0.0, box.size.height),
+                      Offset(0.0, box.size.height + 2.0),
                     );
                     unawaited(_openMenu(buttonContext, origin));
                   },
                   child: Tooltip(
-                    message: 'Connections',
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            profile == null ? 'no connection' : profile.name,
-                            style: theme.textTheme.titleSmall,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    message: 'Switch or manage connections',
+                    child: Container(
+                      height: 26.0,
+                      padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(palette.cornerRadius),
+                        border: Border.all(
+                          color: palette.isBevel
+                              ? palette.border
+                              : palette.border.withValues(alpha: 0.8),
                         ),
-                        const Icon(Icons.arrow_drop_down, size: 16.0),
-                      ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 7.0,
+                            height: 7.0,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7.0),
+                          Expanded(
+                            child: Text(
+                              profile == null ? 'No connection' : profile.name,
+                              style: palette.boldText,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                          Icon(Icons.unfold_more, size: 14.0, color: palette.mutedText),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
+          const SizedBox(width: 4.0),
           if (registry.isConnecting)
-            const SizedBox(
-              width: 14.0,
-              height: 14.0,
-              child: CircularProgressIndicator(strokeWidth: 2.0),
+            const Padding(
+              padding: EdgeInsets.all(5.0),
+              child: SizedBox(
+                width: 14.0,
+                height: 14.0,
+                child: CircularProgressIndicator(strokeWidth: 2.0),
+              ),
             )
           else if (profile != null)
             IconButton(
-              tooltip: 'Refresh',
-              icon: const Icon(Icons.refresh, size: 18.0, semanticLabel: 'Refresh'),
+              tooltip: 'Refresh schema',
+              icon: const Icon(Icons.refresh, size: 15.0, semanticLabel: 'Refresh'),
               onPressed: () async => onReload(),
             ),
         ],

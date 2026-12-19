@@ -9,31 +9,27 @@ import '../util/hover_state_mixin.dart';
 import 'app_state.dart';
 import 'shell_listenable.dart';
 
-/// Chrome-style horizontal tab strip.
+/// Horizontal desktop tab strip.
 ///
-/// Rounded top corners, active tab visually merges with the body below
-/// (top accent bar + matching background), pin support, hover-only close
-/// X on inactive tabs, middle-click to close, drag-to-reorder, and a
-/// right-click context menu with Close / Close others / Close to right /
-/// Close to left / Pin.
+/// Flat themes render flush IDE-style tabs (thin 2 px top accent indicator,
+/// hairline 1 px vertical dividers, active tab seamlessly merging into the
+/// workspace below). Bevel mode keeps crisp square tabs. Supports pinning,
+/// hover-only close button on inactive tabs, middle-click close, drag
+/// reorder, and a right-click context menu.
 class TabStrip extends StatelessWidget {
   const TabStrip({super.key});
 
-  static const double _height = 36;
+  static const _height = 32.0;
 
-  /// Strip background, derived from the body surface so it works for
-  /// both palettes. Pure Material 3 surface roles collapse to the same
-  /// colour in some palettes (vsCodeDark has surface == surfaceContainerHigh)
-  /// so we shift it by alpha-blend instead.
+  /// Recessed strip background matched to the active palette.
   static Color stripBgFor(AppPalette palette) {
-    final isDark = ThemeData.estimateBrightnessForColor(palette.surface) == Brightness.dark;
-    return Color.alphaBlend(
-      Colors.black.withValues(alpha: isDark ? 0.50 : 0.10),
-      palette.surface,
-    );
+    if (palette.isBevel) {
+      return Color.alphaBlend(Colors.black.withValues(alpha: 0.08), palette.surface);
+    }
+    return palette.surfaceRecessed;
   }
 
-  /// Inserted as `const` under the shell, so a parent rebuild skips it —
+  /// Inserted as `const` under the shell, so a parent rebuild skips it:
   /// it subscribes itself.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -47,7 +43,10 @@ class TabStrip extends StatelessWidget {
     final palette = AppPalette.of(context);
     return Container(
       height: _height,
-      color: stripBgFor(palette),
+      decoration: BoxDecoration(
+        color: stripBgFor(palette),
+        border: Border(bottom: BorderSide(color: palette.border)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -172,17 +171,11 @@ class _TabState extends State<_Tab> with HoverStateMixin {
     final isPinned = widget.tab.pinned;
     final showClose = (isActive || isHovered) && !isPinned;
 
-    // Active = body surface so the tab visually merges with the panel
-    // below. Inactive = strip background, lightly tinted on hover.
     final stripBg = TabStrip.stripBgFor(palette);
-    final background = isActive
-        ? palette.surface
-        : (isHovered ? Color.alphaBlend(palette.text.withValues(alpha: 0.06), stripBg) : stripBg);
-    final onBgBase = ThemeData.estimateBrightnessForColor(background) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
-    final foreground = isActive ? onBgBase : onBgBase.withValues(alpha: isHovered ? 0.85 : 0.6);
+    final background = isActive ? palette.surface : (isHovered ? palette.rowHover : stripBg);
+    final foreground = isActive ? palette.text : (isHovered ? palette.text : palette.mutedText);
     final accent = palette.accent;
+    final isBevel = palette.isBevel;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -205,11 +198,8 @@ class _TabState extends State<_Tab> with HoverStateMixin {
           child: GestureDetector(
             onTap: () => widget.state.selectTab(widget.tab.id),
             onSecondaryTapDown: (details) => _showContextMenu(context, details.globalPosition),
-            // Material owns background + textStyle so the per-item Material
-            // that ReorderableListView wraps around us can't fall back to the
-            // theme's default text colour and wash out the title/X.
             child: Container(
-              margin: const EdgeInsets.only(left: 2.0, top: 4.0),
+              margin: isBevel ? const EdgeInsets.only(left: 2.0, top: 3.0) : EdgeInsets.zero,
               child: Material(
                 color: background,
                 textStyle: TextStyle(
@@ -217,88 +207,79 @@ class _TabState extends State<_Tab> with HoverStateMixin {
                   fontFamily: palette.uiFontFamily,
                   fontSize: palette.bodyFontSize,
                 ),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
-                  topRight: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
-                ),
-                // BoxDecoration's borderRadius rejects non-uniform border
-                // colors, so we round via ClipRRect and let the Border draw
-                // square sides inside the clip.
-                child: ClipRRect(
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
-                    topRight: Radius.circular(palette.isBevel ? 0.0 : palette.cornerRadius * 1.5),
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: isActive ? accent : Colors.transparent,
-                          width: isActive ? 3 : 1,
-                        ),
-                        left: BorderSide(
-                          color: isActive ? palette.borderStrong : Colors.transparent,
-                        ),
-                        right: BorderSide(
-                          color: isActive ? palette.borderStrong : Colors.transparent,
-                        ),
-                        // Active tab's bottom edge merges with the body surface
-                        // so it looks like one continuous panel.
-                        bottom: BorderSide(
-                          color: isActive ? background : Colors.transparent,
-                        ),
-                      ),
-                    ),
-                    child: IconTheme.merge(
-                      data: IconThemeData(color: foreground, size: 13.0),
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 10.0, right: 10.0),
-                        child: ConstrainedBox(
-                          constraints: isPinned
-                              ? const BoxConstraints(
-                                  maxWidth: 48.0,
-                                  minWidth: 40.0,
-                                )
-                              : const BoxConstraints(
-                                  maxWidth: 240.0,
-                                  minWidth: 100.0,
-                                ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isPinned ? Icons.push_pin : _iconFor(widget.tab),
-                                color: isPinned ? accent : foreground,
-                              ),
-                              if (!isPinned) ...[
-                                const SizedBox(width: 6.0),
-                                Flexible(
-                                  child: Text(
-                                    widget.tab.title,
-                                    style: TextStyle(
-                                      color: foreground,
-                                      fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                                const SizedBox(width: 6.0),
-                                SizedBox(
-                                  width: 16.0,
-                                  height: 16.0,
-                                  child: showClose
-                                      ? _CloseDot(
-                                          color: foreground,
-                                          onTap: () => widget.state.closeTab(
-                                            widget.tab.id,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ],
-                            ],
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: isBevel
+                        ? Border(
+                            top: BorderSide(
+                              color: isActive ? palette.bevelHighlight : palette.border,
+                            ),
+                            left: BorderSide(
+                              color: isActive ? palette.bevelHighlight : palette.border,
+                            ),
+                            right: BorderSide(
+                              color: isActive ? palette.borderStrong : palette.border,
+                            ),
+                          )
+                        : Border(
+                            top: BorderSide(
+                              color: isActive ? accent : Colors.transparent,
+                              width: 2.0,
+                            ),
+                            right: BorderSide(
+                              color: palette.border.withValues(alpha: isActive ? 1.0 : 0.75),
+                            ),
                           ),
+                  ),
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: foreground, size: 13.0),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                      child: ConstrainedBox(
+                        constraints: isPinned
+                            ? const BoxConstraints(
+                                maxWidth: 44.0,
+                                minWidth: 36.0,
+                              )
+                            : const BoxConstraints(
+                                maxWidth: 220.0,
+                                minWidth: 96.0,
+                              ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isPinned ? Icons.push_pin : _iconFor(widget.tab),
+                              color: isPinned ? accent : (isActive ? accent : foreground),
+                            ),
+                            if (!isPinned) ...[
+                              const SizedBox(width: 6.0),
+                              Flexible(
+                                child: Text(
+                                  widget.tab.title,
+                                  style: TextStyle(
+                                    color: foreground,
+                                    fontWeight: isActive ? FontWeight.w500 : FontWeight.normal,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
+                              ),
+                              const SizedBox(width: 6.0),
+                              SizedBox(
+                                width: 16.0,
+                                height: 16.0,
+                                child: showClose
+                                    ? _CloseDot(
+                                        color: foreground,
+                                        onTap: () => widget.state.closeTab(
+                                          widget.tab.id,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
@@ -325,6 +306,7 @@ class _CloseDot extends StatefulWidget {
 class _CloseDotState extends State<_CloseDot> with HoverStateMixin {
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setHovered(hovered: true),
@@ -337,8 +319,8 @@ class _CloseDotState extends State<_CloseDot> with HoverStateMixin {
           onTap: widget.onTap,
           child: Container(
             decoration: BoxDecoration(
-              color: isHovered ? widget.color.withValues(alpha: 0.18) : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppPalette.of(context).cornerRadius),
+              color: isHovered ? widget.color.withValues(alpha: 0.16) : Colors.transparent,
+              borderRadius: BorderRadius.circular(palette.isBevel ? 0.0 : 3.0),
             ),
             child: Icon(Icons.close, size: 12.0, color: widget.color),
           ),
@@ -374,19 +356,22 @@ class _NewTabButtonState extends State<_NewTabButton> with HoverStateMixin {
           label: 'New query',
           child: GestureDetector(
             onTap: widget.enabled ? widget.onTap : null,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 8.0),
-              padding: const EdgeInsets.all(2.0),
-              decoration: BoxDecoration(
-                color: isHovered && widget.enabled
-                    ? palette.text.withValues(alpha: 0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(palette.cornerRadius),
-              ),
-              child: Icon(
-                Icons.add,
-                size: 16.0,
-                color: widget.enabled ? palette.text : palette.mutedText,
+            child: Center(
+              child: Container(
+                width: 24.0,
+                height: 24.0,
+                margin: const EdgeInsets.symmetric(horizontal: 4.0),
+                decoration: BoxDecoration(
+                  color: isHovered && widget.enabled ? palette.rowHover : Colors.transparent,
+                  borderRadius: BorderRadius.circular(palette.isBevel ? 0.0 : palette.cornerRadius),
+                ),
+                child: Icon(
+                  Icons.add,
+                  size: 15.0,
+                  color: widget.enabled
+                      ? palette.mutedText
+                      : palette.mutedText.withValues(alpha: 0.4),
+                ),
               ),
             ),
           ),

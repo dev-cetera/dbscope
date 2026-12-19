@@ -12,6 +12,7 @@ import 'cell_renderer.dart';
 import 'grid_data.dart';
 import 'grid_model.dart';
 import 'grid_style.dart';
+import 'internal/grid_context_menu.dart';
 import 'internal/grid_header.dart';
 import 'internal/grid_row.dart';
 import 'serialize.dart';
@@ -1044,54 +1045,55 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
         builder(hit.row, _model.viewToOriginal(hit.col), selectedRows),
       );
     }
-    final items = <PopupMenuEntry<String>>[
-      PopupMenuItem(
+    final isMac = defaultTargetPlatform == TargetPlatform.macOS;
+    final items = <GridContextItem<String>>[
+      GridContextItem(
         value: 'copy_tsv',
+        label: 'Copy as TSV',
+        icon: Icons.content_copy_outlined,
+        shortcut: isMac ? '⌘C' : 'Ctrl+C',
         enabled: hasSel,
-        child: const Text('Copy as TSV'),
       ),
-      PopupMenuItem(
+      GridContextItem(
         value: 'copy_csv',
+        label: 'Copy as CSV',
+        icon: Icons.table_rows_outlined,
         enabled: hasSel,
-        child: const Text('Copy as CSV'),
       ),
       if (widget.onOpenDetail != null && rowIndex != null) ...[
-        const PopupMenuDivider(),
-        const PopupMenuItem(value: 'detail', child: Text('Open detail')),
+        const GridContextItem.divider(),
+        const GridContextItem(
+          value: 'detail',
+          label: 'Open detail',
+          icon: Icons.open_in_new,
+        ),
       ],
-      if (widget.onDeleteRow != null && rowIndex != null)
-        const PopupMenuItem(value: 'delete', child: Text('Delete row…')),
+      if (widget.onDeleteRow != null && rowIndex != null) ...[
+        if (widget.onOpenDetail == null) const GridContextItem.divider(),
+        const GridContextItem(
+          value: 'delete',
+          label: 'Delete row…',
+          icon: Icons.delete_outline,
+          destructive: true,
+        ),
+      ],
       for (var i = 0; i < extras.length; i++) ...[
-        if (i == 0 || extras[i].startsGroup) const PopupMenuDivider(),
-        PopupMenuItem(
+        if (i == 0 || extras[i].startsGroup) const GridContextItem.divider(),
+        GridContextItem(
           value: 'extra:$i',
+          label: extras[i].label,
+          icon: extras[i].icon,
           enabled: extras[i].enabled,
-          child: Tooltip(
-            message: extras[i].enabled ? '' : (extras[i].disabledReason ?? ''),
-            child: Row(
-              children: [
-                if (extras[i].icon != null) ...[
-                  Icon(extras[i].icon, size: 16.0),
-                  const SizedBox(width: 8.0),
-                ],
-                Flexible(child: Text(extras[i].label)),
-              ],
-            ),
-          ),
+          tooltip: extras[i].enabled ? null : extras[i].disabledReason,
         ),
       ],
     ];
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final selected = await showMenu<String>(
+    final style = resolveGridStyle(context, widget.style);
+    final selected = await showGridDesktopMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(position.dx, position.dy, 0.0, 0.0),
-        Offset.zero & overlay.size,
-      ),
+      globalPosition: position,
+      style: style,
       items: items,
-      // Open at once, like a desktop context menu, instead of Material's
-      // 300 ms grow-and-fade.
-      popUpAnimationStyle: AnimationStyle.noAnimation,
     );
     if (!mounted) return;
     if (selected == 'copy_tsv') await _copyAs(_CopyFormat.tsv);

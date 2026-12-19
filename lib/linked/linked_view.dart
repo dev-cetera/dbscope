@@ -279,25 +279,15 @@ class _LinkedTabViewState extends State<LinkedTabView> {
     LinkedNode node,
     Offset globalPosition,
   ) async {
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final selected = await showMenu<String>(
+    final selected = await showAppContextMenu<String>(
       context: context,
-      popUpAnimationStyle: kInstantPopUp,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 0.0, 0.0),
-        Offset.zero & overlay.size,
-      ),
+      globalPosition: globalPosition,
       items: const [
-        PopupMenuItem<String>(
+        AppMenuEntry<String>(
           value: 'remove_chain',
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.scatter_plot_outlined, size: 16.0),
-              SizedBox(width: 8.0),
-              Text('Remove chain'),
-            ],
-          ),
+          label: 'Remove chain',
+          icon: Icons.scatter_plot_outlined,
+          destructive: true,
         ),
       ],
     );

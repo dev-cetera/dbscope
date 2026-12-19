@@ -190,66 +190,35 @@ class _LinkButton extends StatelessWidget {
 
   Future<void> _showMenu(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (box == null || overlay == null) return;
-    final position = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final size = box.size;
-    final items = <PopupMenuEntry<_LinkChoice>>[];
+    if (box == null) return;
+    final origin = box.localToGlobal(Offset(0.0, box.size.height + 2.0));
+    final items = <AppMenuEntry<_LinkChoice>>[];
     if (outboundForeignKey != null) {
       items.add(
-        PopupMenuItem(
+        AppMenuEntry<_LinkChoice>(
           value: _LinkChoice(outboundForeignKey!, incoming: false),
-          child: Row(
-            children: [
-              const Icon(Icons.east, size: 14.0),
-              const SizedBox(width: 6.0),
-              Text(
-                'Open row in ${outboundForeignKey!.toSchema}.${outboundForeignKey!.toTable}',
-              ),
-            ],
-          ),
+          label: 'Open row in ${outboundForeignKey!.toSchema}.${outboundForeignKey!.toTable}',
+          icon: Icons.east,
         ),
       );
     }
     if (inboundRefs.isNotEmpty) {
-      if (items.isNotEmpty) items.add(const PopupMenuDivider());
-      items.add(
-        const PopupMenuItem(
-          enabled: false,
-          height: 24.0,
-          child: Text(
-            'REFERENCED BY',
-            style: TextStyle(fontSize: 10.0, fontWeight: FontWeight.w600),
-          ),
-        ),
-      );
+      if (items.isNotEmpty) items.add(const AppMenuEntry.divider());
+      items.add(const AppMenuEntry.header('REFERENCED BY'));
       for (final foreignKey in inboundRefs) {
         items.add(
-          PopupMenuItem(
+          AppMenuEntry<_LinkChoice>(
             value: _LinkChoice(foreignKey, incoming: true),
-            child: Row(
-              children: [
-                const Icon(Icons.subdirectory_arrow_right, size: 14.0),
-                const SizedBox(width: 6.0),
-                Expanded(
-                  child: Text(
-                    '${foreignKey.fromSchema}.${foreignKey.fromTable}.${foreignKey.fromColumn}',
-                  ),
-                ),
-              ],
-            ),
+            label: '${foreignKey.fromSchema}.${foreignKey.fromTable}.${foreignKey.fromColumn}',
+            icon: Icons.subdirectory_arrow_right,
           ),
         );
       }
     }
     if (items.isEmpty) return;
-    final choice = await showMenu<_LinkChoice>(
+    final choice = await showAppContextMenu<_LinkChoice>(
       context: context,
-      popUpAnimationStyle: kInstantPopUp,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(position.dx, position.dy + size.height, size.width, 0.0),
-        Offset.zero & overlay.size,
-      ),
+      globalPosition: origin,
       items: items,
     );
     if (choice != null) {

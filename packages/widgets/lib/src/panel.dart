@@ -81,13 +81,19 @@ class PanelHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = theme.extension<AppPalette>();
     return Container(
+      constraints: const BoxConstraints(minHeight: 34.0),
       color: theme.colorScheme.surfaceContainerHigh,
       padding: padding,
       child: Row(
         children: [
           if (titleIcon != null) ...[
-            Icon(titleIcon, size: 14.0, color: theme.colorScheme.secondary),
+            Icon(
+              titleIcon,
+              size: 14.0,
+              color: palette?.mutedText ?? theme.colorScheme.secondary,
+            ),
             const SizedBox(width: 6.0),
           ],
           Expanded(
@@ -106,7 +112,7 @@ class PanelHeader extends StatelessWidget {
                     subtitle!,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.hintColor,
-                      fontFamily: AppPalette.of(context).monoFontFamily,
+                      fontFamily: palette?.monoFontFamily,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

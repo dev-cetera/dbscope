@@ -10,8 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:widgets/widgets.dart';
 
-Widget _host(InstantDropdown dropdown) =>
-    MaterialApp(home: Scaffold(body: Center(child: dropdown)));
+Widget _host(InstantDropdown dropdown) => MaterialApp(
+  home: Scaffold(body: Center(child: dropdown)),
+);
 
 List<InstantDropdownItem> _items(String? selected, List<String> picks) => [
   for (final label in ['red', 'green'])
@@ -45,9 +46,7 @@ void main() {
     final menuRoute = ModalRoute.of(tester.element(redItem))!;
     expect(menuRoute.animation!.status, AnimationStatus.completed);
 
-    await tester.tap(
-      find.ancestor(of: redItem, matching: find.byWidgetPredicate((w) => w is PopupMenuEntry)),
-    );
+    await tester.tap(redItem);
     await tester.pump();
     expect(picks, ['red']);
   });

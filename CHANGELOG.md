@@ -4,6 +4,7 @@
 
 ## 2026-12-20
 
+- Desktop software UI overhaul across all themes: custom 24px desktop popup menus with keyboard nav and Win95 navy highlights (context_menu.dart, grid_context_menu.dart, instant_dropdown.dart, searchable_menu.dart, app_menubar.dart), compact desktop density and 3-tier surface layering in VS Code Dark/Orange, Portal, and Win95, flush IDE-style tabs, edge-to-edge status bar, refined sidebar/toolbars, and structured desktop dialogs (AppFormDialog, confirmDialog). (2026-12-20)
 - Polish dragging, resizing, and responsiveness: pointer-anchored Resizable/VResizable with hover highlights, double-click column auto-fit and gutter row-height reset, Linked view trackpad pinch/pan and smooth card resize, instant 0 ms searchable/reference popovers, and batched Schema loading (2026-12-20)
 - Improve field editing: direct typing on NULL cells, one-click boolean toggle, searchable menus for long enums, Now/Today and UUID v4 buttons, Tab/Shift+Tab grid navigation, Shift+Enter newlines, and ReferencePicker in PropertyInspector and InsertRowDialog (2026-12-20)
 - Fix SqlEditor launch assertions (RenderBox not laid out and detached ScrollController) and keep QueryTabView mounted when toggling the history rail (2026-12-20)

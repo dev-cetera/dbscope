@@ -77,9 +77,15 @@ class _TableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final bg = isSelected
-        ? theme.colorScheme.primaryContainer
-        : (isRelated ? tableColor.withValues(alpha: 0.28) : Colors.transparent);
+        ? (palette.isBevel ? palette.accent : (isDark ? palette.accentSoft : palette.rowSelected))
+        : (isRelated ? tableColor.withValues(alpha: 0.16) : Colors.transparent);
+    final labelColor = isSelected
+        ? (palette.isBevel ? palette.onAccent : (isDark ? Colors.white : palette.text))
+        : palette.text;
+    final countColor = isSelected ? labelColor.withValues(alpha: 0.72) : palette.mutedText;
     return Semantics(
       container: true,
       button: true,
@@ -90,33 +96,42 @@ class _TableRow extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: bg,
-            border: isSelected ? Border.all(color: theme.colorScheme.primary, width: 1.5) : null,
+            border: isSelected && !palette.isBevel
+                ? Border(left: BorderSide(color: palette.accent, width: 2.0))
+                : null,
           ),
           child: InkWell(
+            hoverColor: isSelected ? Colors.transparent : palette.rowHover,
             onTap: _openTable,
             child: _withDescription(
               Padding(
-                padding: const EdgeInsets.fromLTRB(32.0, 3.0, 4.0, 3.0),
+                padding: EdgeInsets.fromLTRB(
+                  isSelected && !palette.isBevel ? 30.0 : 32.0,
+                  3.0,
+                  6.0,
+                  3.0,
+                ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         table.name,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: isSelected ? theme.colorScheme.onPrimaryContainer : null,
-                          fontWeight: isSelected || isRelated ? FontWeight.w600 : null,
+                        style: palette.smallText.copyWith(
+                          color: labelColor,
+                          fontWeight: isSelected || isRelated ? FontWeight.w600 : FontWeight.normal,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (table.estimatedRows >= 0)
                       Padding(
-                        padding: const EdgeInsets.only(left: 4.0, right: 2.0),
+                        padding: const EdgeInsets.only(left: 6.0),
                         child: Text(
                           _fmt(table.estimatedRows),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.hintColor,
-                            fontSize: 11.0,
+                          style: palette.smallText.copyWith(
+                            color: countColor,
+                            fontSize: 10.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),

@@ -295,6 +295,7 @@ class _QueryTabViewState extends State<QueryTabView> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final tab = widget.tab;
     final hasResultData = tab.data != null;
     final historyTooltip = tab.historyRailOpen ? 'Hide history' : 'Show history';
@@ -315,7 +316,7 @@ class _QueryTabViewState extends State<QueryTabView> {
                 tooltip: historyTooltip,
                 icon: Icon(
                   tab.historyRailOpen ? Icons.history : Icons.history_outlined,
-                  size: 18.0,
+                  size: 16.0,
                   semanticLabel: historyTooltip,
                 ),
                 onPressed: _toggleHistoryRail,
@@ -324,7 +325,7 @@ class _QueryTabViewState extends State<QueryTabView> {
                 tooltip: 'Save query',
                 icon: const Icon(
                   Icons.bookmark_add_outlined,
-                  size: 18.0,
+                  size: 16.0,
                   semanticLabel: 'Save query',
                 ),
                 onPressed: tab.sql.trim().isEmpty ? null : _save,
@@ -333,7 +334,7 @@ class _QueryTabViewState extends State<QueryTabView> {
                 tooltip: 'Download .sql',
                 icon: const Icon(
                   Icons.file_download_outlined,
-                  size: 18.0,
+                  size: 16.0,
                   semanticLabel: 'Download .sql',
                 ),
                 onPressed: tab.sql.trim().isEmpty
@@ -341,47 +342,54 @@ class _QueryTabViewState extends State<QueryTabView> {
                     : () => _export(() => ResultExporter.exportSqlText(widget.tab.sql)),
               ),
               if (hasResultData) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                  child: SizedBox(
+                    height: 16.0,
+                    child: VerticalDivider(width: 1.0, color: palette.border),
+                  ),
+                ),
                 TextButton.icon(
                   icon: const Icon(Icons.table_chart_outlined, size: 14.0),
                   label: const Text('CSV'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
                   onPressed: () => _export(() => ResultExporter.exportCsv(widget.tab.data!)),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.data_object, size: 14.0),
                   label: const Text('JSON'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
                   onPressed: () => _export(() => ResultExporter.exportJson(widget.tab.data!)),
                 ),
                 for (final export in ResultExportRegistry.instance.all)
                   TextButton.icon(
                     icon: Icon(export.icon, size: 14.0),
                     label: Text(export.label),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                    ),
                     onPressed: () => _export(() => export.save(widget.tab.data!)),
                   ),
               ],
-              FilledButton.icon(
-                onPressed: tab.isLoading ? null : _run,
-                icon: const Icon(Icons.play_arrow, size: 18.0),
-                label: const Text('Run'),
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                child: SizedBox(
+                  height: 16.0,
+                  child: VerticalDivider(width: 1.0, color: palette.border),
                 ),
               ),
+              FilledButton.icon(
+                onPressed: tab.isLoading ? null : _run,
+                icon: const Icon(Icons.play_arrow, size: 15.0),
+                label: const Text('Run'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0.0, 26.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+                ),
+              ),
+              const SizedBox(width: 4.0),
               IconButton(
                 tooltip: inspectorTooltip,
                 icon: Icon(
                   AppState.instance.propertyInspectorCollapsed
                       ? Icons.view_sidebar_outlined
                       : Icons.view_sidebar,
-                  size: 18.0,
+                  size: 16.0,
                   semanticLabel: inspectorTooltip,
                 ),
                 onPressed: AppState.instance.togglePropertyInspector,

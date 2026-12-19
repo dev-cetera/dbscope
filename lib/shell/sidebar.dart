@@ -256,28 +256,33 @@ class _SidebarState extends State<Sidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     return ColoredBox(
-      color: theme.colorScheme.surfaceContainerHigh,
+      color: palette.isBevel ? palette.surface : palette.surfaceRecessed,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _ConnectionPicker(registry: _registry, onReload: _reload),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 8.0),
+            padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 6.0),
             child: FieldName(
               'Filter tables',
               child: TextField(
                 controller: _filterController,
                 focusNode: _filterFocus,
+                style: palette.smallText,
                 decoration: InputDecoration(
                   hintText: 'Filter tables… (Cmd+F)',
+                  hintStyle: palette.smallText.copyWith(color: palette.mutedText),
                   isDense: true,
-                  prefixIcon: const Icon(Icons.search, size: 18.0),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 5.0),
+                  prefixIcon: Icon(Icons.search, size: 14.0, color: palette.mutedText),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 26.0, minHeight: 26.0),
+                  suffixIconConstraints: const BoxConstraints(minWidth: 26.0, minHeight: 26.0),
                   suffixIcon: _filter.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.clear, size: 18.0, semanticLabel: 'Clear filter'),
+                          icon: const Icon(Icons.clear, size: 14.0, semanticLabel: 'Clear filter'),
                           onPressed: () {
                             _filterController.clear();
                             setState(() => _filter = '');

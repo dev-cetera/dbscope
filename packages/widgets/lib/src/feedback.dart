@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'form_dialog.dart';
+
 /// How long a toast message stays on screen before it disappears.
 const _kToastDuration = Duration(seconds: 3);
 
@@ -12,10 +14,9 @@ void showToast(BuildContext context, String message) {
 
 /// Two-button confirmation dialog. Returns `true` if the user confirms.
 ///
-/// Standard shape: title + body, Cancel (TextButton) on the left,
-/// primary action (FilledButton) on the right. When [destructive] is
-/// true the primary action is themed with the error palette so deletes
-/// stand out.
+/// Uses [AppFormDialog] for consistent desktop dialog chrome across all
+/// themes. When [destructive] is true the primary action uses the error
+/// palette so deletes stand out.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
@@ -26,34 +27,16 @@ Future<bool> confirmDialog(
 }) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) {
-      final theme = Theme.of(dialogContext);
-      final confirm =
-          destructive
-              ? FilledButton(
-                style: FilledButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onErrorContainer,
-                  backgroundColor: theme.colorScheme.errorContainer,
-                ),
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(confirmLabel),
-              )
-              : FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(confirmLabel),
-              );
-      return AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(cancelLabel),
-          ),
-          confirm,
-        ],
-      );
-    },
+    builder:
+        (dialogContext) => AppFormDialog(
+          title: title,
+          width: 380.0,
+          cancelLabel: cancelLabel,
+          submitLabel: confirmLabel,
+          destructive: destructive,
+          onSubmit: () => Navigator.of(dialogContext).pop(true),
+          content: Text(message),
+        ),
   );
   return ok ?? false;
 }

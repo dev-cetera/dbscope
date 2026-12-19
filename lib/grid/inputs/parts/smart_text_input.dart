@@ -124,46 +124,37 @@ class _SmartKindMenu extends StatelessWidget {
   final String Function(_SmartKind) labelFor;
   final ValueChanged<_SmartKind> onSelected;
 
+  Future<void> _open(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final origin = box.localToGlobal(Offset(0.0, box.size.height + 2.0));
+    final picked = await showAppContextMenu<_SmartKind>(
+      context: context,
+      globalPosition: origin,
+      minWidth: 160.0,
+      items: [
+        for (final kind in _SmartKind.values)
+          AppMenuEntry<_SmartKind>(
+            value: kind,
+            checked: kind == current,
+            label: kind == _SmartKind.auto
+                ? '${labelFor(kind)} (${labelFor(detected)})'
+                : labelFor(kind),
+          ),
+      ],
+    );
+    if (picked != null) onSelected(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    return PopupMenuButton<_SmartKind>(
-      popUpAnimationStyle: kInstantPopUp,
-      tooltip: 'Field kind',
-      icon: Icon(Icons.tune, size: 14.0, color: palette.text, semanticLabel: 'Field kind'),
-      padding: EdgeInsets.zero,
-      iconSize: 14.0,
-      onSelected: onSelected,
-      itemBuilder: (menuContext) => [
-        for (final kind in _SmartKind.values)
-          PopupMenuItem(
-            value: kind,
-            height: 26.0,
-            child: Row(
-              children: [
-                Icon(
-                  kind == current ? Icons.check : Icons.circle_outlined,
-                  size: 12.0,
-                  color: kind == current ? palette.accent : palette.border,
-                ),
-                const SizedBox(width: 6.0),
-                Text(labelFor(kind)),
-                if (kind == _SmartKind.auto)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6.0),
-                    child: Text(
-                      '(${labelFor(detected)})',
-                      style: TextStyle(
-                        color: palette.mutedText,
-                        fontSize: palette.smallFontSize,
-                        fontFamily: palette.uiFontFamily,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
+    return Builder(
+      builder: (buttonContext) => IconButton(
+        tooltip: 'Field kind',
+        icon: Icon(Icons.tune, size: 14.0, color: palette.text, semanticLabel: 'Field kind'),
+        onPressed: () => _open(buttonContext),
+      ),
     );
   }
 }

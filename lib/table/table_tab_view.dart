@@ -1155,13 +1155,6 @@ class _TableTabViewState extends State<TableTabView> {
           AppBanner(
             message: tab.privileges.notice!,
             severity: BannerSeverity.info,
-          )
-        else if (!readOnly)
-          const AppBanner(
-            message:
-                'Double-click a cell to edit. '
-                'Right-click a row to delete.',
-            dense: true,
           ),
         const Divider(height: 1.0),
         Expanded(
@@ -1418,13 +1411,14 @@ class TableTabHeader extends StatelessWidget {
             ),
             const SizedBox(width: 8.0),
           ],
-          if (tab.exactRows == null)
+          if (tab.exactRows == null) ...[
             TextButton.icon(
-              icon: const Icon(Icons.numbers, size: 16.0),
+              icon: const Icon(Icons.numbers, size: 14.0),
               label: const Text('Exact count'),
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
               onPressed: onExactCount,
             ),
+            const SizedBox(width: 4.0),
+          ],
           InstantDropdown(
             items: [
               for (final mode in GridViewMode.values)
@@ -1435,7 +1429,7 @@ class TableTabHeader extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(width: 8.0),
+          const SizedBox(width: 6.0),
           InstantDropdown(
             items: [
               for (final interval in AutoRefreshInterval.values)
@@ -1446,9 +1440,16 @@ class TableTabHeader extends StatelessWidget {
                 ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6.0),
+            child: SizedBox(
+              height: 16.0,
+              child: VerticalDivider(width: 1.0, color: palette.border),
+            ),
+          ),
           IconButton(
             tooltip: 'Columns…',
-            icon: const Icon(Icons.view_column_outlined, size: 18.0, semanticLabel: 'Columns…'),
+            icon: const Icon(Icons.view_column_outlined, size: 16.0, semanticLabel: 'Columns…'),
             onPressed: onPickColumns,
           ),
           if (hasCharts)
@@ -1456,14 +1457,14 @@ class TableTabHeader extends StatelessWidget {
               tooltip: chartsTooltip,
               icon: Icon(
                 tab.chartsOpen ? Icons.insert_chart : Icons.insert_chart_outlined,
-                size: 18.0,
+                size: 16.0,
                 semanticLabel: chartsTooltip,
               ),
               onPressed: onToggleCharts,
             ),
           IconButton(
             tooltip: 'Insert row',
-            icon: const Icon(Icons.add_circle_outline, size: 18.0, semanticLabel: 'Insert row'),
+            icon: const Icon(Icons.add_circle_outline, size: 16.0, semanticLabel: 'Insert row'),
             onPressed:
                 (readOnly ||
                     tab.isLoading ||
@@ -1474,14 +1475,21 @@ class TableTabHeader extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh, size: 18.0, semanticLabel: 'Refresh'),
+            icon: const Icon(Icons.refresh, size: 16.0, semanticLabel: 'Refresh'),
             onPressed: tab.isLoading ? null : onRefresh,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: SizedBox(
+              height: 16.0,
+              child: VerticalDivider(width: 1.0, color: palette.border),
+            ),
           ),
           IconButton(
             tooltip: inspectorTooltip,
             icon: Icon(
               inspectorCollapsed ? Icons.view_sidebar_outlined : Icons.view_sidebar,
-              size: 18.0,
+              size: 16.0,
               semanticLabel: inspectorTooltip,
             ),
             onPressed: onToggleInspector,

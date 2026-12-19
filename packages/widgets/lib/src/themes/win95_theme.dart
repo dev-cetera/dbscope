@@ -147,6 +147,7 @@ ThemeData buildWin95Theme({String? fontFamily}) {
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: palette.borderStrong),
       ),
@@ -185,8 +186,10 @@ ThemeData buildWin95Theme({String? fontFamily}) {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 6.0,
-        vertical: 8.0,
+        vertical: 7.0,
       ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+      suffixIconConstraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
       border: outline,
       enabledBorder: outline,
       focusedBorder: focusOutline,
@@ -262,7 +265,16 @@ ThemeData buildWin95Theme({String? fontFamily}) {
         foregroundColor: palette.text,
         shape: const RoundedRectangleBorder(),
         backgroundColor: Colors.transparent,
+        padding: const EdgeInsets.all(3.0),
+        minimumSize: const Size(24.0, 24.0),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
+    ),
+    scrollbarTheme: const ScrollbarThemeData(
+      thickness: WidgetStatePropertyAll(10.0),
+      radius: Radius.zero,
+      thumbColor: WidgetStatePropertyAll(_Win95Colors.shadow),
+      trackColor: WidgetStatePropertyAll(_Win95Colors.light),
     ),
     iconTheme: IconThemeData(color: palette.text, size: 16.0),
     dividerTheme: DividerThemeData(
@@ -291,6 +303,8 @@ ThemeData buildWin95Theme({String? fontFamily}) {
       elevation: 0.0,
     ),
     tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 450),
+      preferBelow: true,
       decoration: const BoxDecoration(
         color: _Win95Colors.tooltip,
         border: Border.fromBorderSide(

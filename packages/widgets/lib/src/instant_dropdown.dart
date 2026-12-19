@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'chrome.dart';
 import 'context_menu.dart';
+import 'palette.dart';
 
 /// One choice in an [InstantDropdown].
 class InstantDropdownItem {
@@ -21,16 +23,15 @@ class InstantDropdownItem {
   final VoidCallback onSelected;
 }
 
-/// A compact dropdown that opens its menu at once.
+/// A compact desktop dropdown that opens its menu on the very next frame.
 ///
 /// Use it instead of `DropdownButton`, whose menu route always takes
-/// 300 ms to open (Flutter hard-codes the duration and offers no hook).
-/// The menu is a plain `showMenu` with [kInstantPopUp], placed just
+/// 300 ms to open. The menu uses [showAppContextMenu] placed cleanly
 /// below the button, with the current value checked.
 ///
 /// Give it a [decoration] to stand in for `DropdownButtonFormField`: the
 /// button is then drawn as an input field with that label and border.
-class InstantDropdown extends StatelessWidget {
+class InstantDropdown extends StatefulWidget {
   const InstantDropdown({
     super.key,
     required this.items,
@@ -50,97 +51,153 @@ class InstantDropdown extends StatelessWidget {
   final bool isExpanded;
   final FocusNode? focusNode;
 
-  /// Draw the button as a form field. Null draws a bare label and arrow.
+  /// Draw the button as a form field. Null draws a compact desktop
+  /// toolbar dropdown chip.
   final InputDecoration? decoration;
 
-  Future<void> _open(BuildContext context) async {
-    final button = context.findRenderObject()! as RenderBox;
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final buttonRect = Rect.fromPoints(
-      button.localToGlobal(Offset.zero, ancestor: overlay),
-      button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
-    );
-    final picked = await showMenu<InstantDropdownItem>(
+  @override
+  State<InstantDropdown> createState() => _InstantDropdownState();
+}
+
+class _InstantDropdownState extends State<InstantDropdown> {
+  var _hovered = false;
+  var _open = false;
+
+  Future<void> _showMenu() async {
+    final button = context.findRenderObject() as RenderBox?;
+    if (button == null) return;
+    final bottomLeft = button.localToGlobal(Offset(0.0, button.size.height + 2.0));
+    setState(() => _open = true);
+    final picked = await showAppContextMenu<InstantDropdownItem>(
       context: context,
-      popUpAnimationStyle: kInstantPopUp,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(buttonRect.left, buttonRect.bottom, buttonRect.width, 0.0),
-        Offset.zero & overlay.size,
-      ),
-      constraints: BoxConstraints(minWidth: buttonRect.width),
+      globalPosition: bottomLeft,
+      minWidth: button.size.width.clamp(120.0, 320.0),
       items: [
-        for (final item in items)
-          CheckedPopupMenuItem<InstantDropdownItem>(
+        for (final item in widget.items)
+          AppMenuEntry<InstantDropdownItem>(
             value: item,
-            enabled: item.enabled,
+            label: item.label,
             checked: item.selected,
-            height: 32.0,
-            child: Text(item.label, style: style),
+            enabled: item.enabled,
           ),
       ],
     );
+    if (mounted) setState(() => _open = false);
     picked?.onSelected();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textStyle = style ?? theme.textTheme.bodyMedium;
+    final palette = theme.extension<AppPalette>();
+    final textStyle = widget.style ?? theme.textTheme.bodyMedium;
     String? selectedLabel;
-    for (final item in items) {
+    for (final item in widget.items) {
       if (item.selected) {
         selectedLabel = item.label;
         break;
       }
     }
     final label = Text(
-      selectedLabel ?? hint,
+      selectedLabel ?? widget.hint,
       overflow: TextOverflow.ellipsis,
+      maxLines: 1,
       style:
-          selectedLabel == null || !enabled
+          selectedLabel == null || !widget.enabled
               ? textStyle?.copyWith(color: theme.disabledColor)
               : textStyle,
     );
+    final chevronColor =
+        widget.enabled ? (palette?.mutedText ?? theme.hintColor) : theme.disabledColor;
     final content = Row(
-      mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisSize: widget.isExpanded ? MainAxisSize.max : MainAxisSize.min,
       children: [
-        if (isExpanded) Expanded(child: label) else Flexible(child: label),
-        Icon(
-          Icons.arrow_drop_down,
-          size: 16.0,
-          color: enabled ? textStyle?.color : theme.disabledColor,
-        ),
+        if (widget.isExpanded) Expanded(child: label) else Flexible(child: label),
+        const SizedBox(width: 4.0),
+        Icon(Icons.keyboard_arrow_down, size: 14.0, color: chevronColor),
       ],
     );
-    final decoration = this.decoration;
+    final decoration = widget.decoration;
     // Read as one button named for the field, with the current choice as its
     // value, so a screen reader or an agent reads `button "Kind"
     // value="Postgres"` instead of loose text.
     final fieldName = decoration?.labelText ?? '';
+
+    Widget trigger;
+    if (decoration != null) {
+      trigger = InkWell(
+        focusNode: widget.focusNode,
+        canRequestFocus: widget.enabled,
+        onTap: widget.enabled ? _showMenu : null,
+        child: InputDecorator(
+          decoration: decoration.copyWith(enabled: widget.enabled),
+          isEmpty: selectedLabel == null && widget.hint.isEmpty,
+          child: content,
+        ),
+      );
+    } else if (palette != null && palette.isBevel) {
+      trigger = InkWell(
+        focusNode: widget.focusNode,
+        canRequestFocus: widget.enabled,
+        onTap: widget.enabled ? _showMenu : null,
+        child: bevelBox(
+          palette: palette,
+          sunken: _open,
+          background: palette.surface,
+          padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
+          child: content,
+        ),
+      );
+    } else {
+      final borderColor =
+          _open
+              ? (palette?.accent ?? theme.colorScheme.primary)
+              : _hovered && widget.enabled
+              ? (palette?.borderStrong ?? theme.colorScheme.outline)
+              : (palette?.border ?? theme.dividerColor);
+      final bgColor =
+          _open
+              ? (palette?.accentSoft.withValues(alpha: 0.45) ??
+                  theme.colorScheme.primaryContainer.withValues(alpha: 0.4))
+              : _hovered && widget.enabled
+              ? (palette?.rowHover ?? theme.hoverColor)
+              : (palette?.field.withValues(alpha: 0.45) ?? Colors.transparent);
+      final radius = BorderRadius.circular(palette?.cornerRadius ?? 4.0);
+      trigger = MouseRegion(
+        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Focus(
+          focusNode: widget.focusNode,
+          canRequestFocus: widget.enabled,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.enabled ? _showMenu : null,
+            child: Container(
+              height: 24.0,
+              padding: const EdgeInsets.symmetric(horizontal: 7.0),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: radius,
+                border: Border.all(color: borderColor),
+              ),
+              alignment: Alignment.centerLeft,
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Semantics(
       container: true,
       button: true,
-      enabled: enabled,
-      label: fieldName.isEmpty ? (selectedLabel ?? hint) : fieldName,
-      value: fieldName.isEmpty ? null : (selectedLabel ?? hint),
+      enabled: widget.enabled,
+      label: fieldName.isEmpty ? (selectedLabel ?? widget.hint) : fieldName,
+      value: fieldName.isEmpty ? null : (selectedLabel ?? widget.hint),
       excludeSemantics: true,
-      onTap: enabled ? () => _open(context) : null,
-      child: InkWell(
-        focusNode: focusNode,
-        canRequestFocus: enabled,
-        onTap: enabled ? () => _open(context) : null,
-        child:
-            decoration == null
-                ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-                  child: content,
-                )
-                : InputDecorator(
-                  decoration: decoration.copyWith(enabled: enabled),
-                  isEmpty: selectedLabel == null && hint.isEmpty,
-                  child: content,
-                ),
-      ),
+      onTap: widget.enabled ? _showMenu : null,
+      child: trigger,
     );
   }
 }
