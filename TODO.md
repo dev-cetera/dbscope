@@ -60,10 +60,10 @@ rg -n '\[SIMPLE\]' TODO.md
 - **Blocker.** a format design for both (manifest kinds beyond connections; the capabilities shape), agreed with the owner.
 - **Noticed.** 2026-12-10, owner direction relayed while building foreign-key pickers.
 
-### **[P2]** Reference picker: link tables, the row dialog and the inspector
+### **[P2]** Reference picker: link tables
 
-- **Where.** `lib/grid/reference/` (the grid popover, built), `lib/catalog/link_table.dart` (`linkTableRelations`, `diffLinkKeys`, built and tested), the row dialog and `PropertyInspector`.
-- **Why.** The grid's popover covers foreign-key and `link`-declared array columns. Not yet: a link table's multi choice on the parent row (load its current rows paged, write the add/remove diff as inserts and deletes), the picker in the row dialog and the inspector, and an empty-string key on a nullable column (`CellEditor.parseValue`'s `nullIfBlank` turns `OneReference('')` into NULL; it should be refused or written as `''`).
+- **Where.** `lib/grid/reference/` (the grid, inspector, and insert-row pickers, built) and `lib/catalog/link_table.dart` (`linkTableRelations`, `diffLinkKeys`, built and tested).
+- **Why.** Foreign-key and `link`-declared array columns now have pickers in the grid, property inspector, and insert-row dialog. Not yet: a link table's multi choice on the parent row (load its current rows paged, write the add/remove diff as inserts and deletes).
 - **Effort.** `<1d`.
 - **Blocker.** none.
 - **Noticed.** 2026-12-10, while building the grid picker.
@@ -128,14 +128,6 @@ rg -n '\[SIMPLE\]' TODO.md
 
 - **Where.** `packages/dbscope_pg_proxy_plugin/lib/src/profile_dialog.dart` (all fields, the SSL mode dropdown), `packages/dbscope_sqflite_plugin/lib/src/profile_dialog.dart` (Name field, the device/app/file dropdowns).
 - **Why.** Neither package depends on `widgets`, so their text fields can't use `FieldName` and read as unnamed boxes to macOS accessibility clients (apprentice, VoiceOver). They also still use `DropdownButtonFormField`, whose menu takes 300 ms to open, against the `InstantDropdown` rule in `docs/architecture.md`. Add a `widgets` path dependency to both pubspecs, then wrap the fields and swap the dropdowns.
-- **Effort.** `<1h`.
-- **Blocker.** none.
-- **Noticed.** 2026-11-14, while making dbscope readable to apprentice.
-
-### **[P3]** Name the grid's inline cell editors for accessibility clients
-
-- **Where.** `lib/grid/inputs/parts/raw_text_input.dart` and the other `ColumnInput` editors under `lib/grid/inputs/parts/`.
-- **Why.** The editor doesn't know its column's name, so on macOS an agent editing a cell sees an unnamed text box. Pass the column name down through `ColumnInput` and wrap the field in `FieldName`.
 - **Effort.** `<1h`.
 - **Blocker.** none.
 - **Noticed.** 2026-11-14, while making dbscope readable to apprentice.
@@ -234,14 +226,6 @@ rg -n '\[SIMPLE\]' TODO.md
 - **Effort.** `<4h`
 - **Blocker.** none
 - **Noticed.** 2026-11-03, while auditing for production readiness.
-
-### **[P2]** Make Tab move to the next cell, and let multi-line cells take a newline, in grid inline editing
-
-- **Where.** `packages/data_grid/lib/src/internal/grid_cell.dart` (`_editor` shortcut bindings)
-- **Why.** Tab commits but leaves the selection where it was, so you can't tab across a row as in a spreadsheet. Enter always commits, so a `multiLine` text column can't get a line break inline (the row dialog works).
-- **Effort.** `<1h`
-- **Blocker.** none
-- **Noticed.** 2026-11-03, while fixing inline cell editing.
 
 ### **[P2]** Fix the paths in `docs/architecture.md` that point at nothing
 

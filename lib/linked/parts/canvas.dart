@@ -46,6 +46,16 @@ class _CanvasState extends State<_Canvas> with SingleTickerProviderStateMixin {
   String? _dragNodeId;
   Offset _dragDelta = Offset.zero;
 
+  /// Active per-node width resize. While non-null, `_separateResizedNodes`
+  /// holds off so neighbouring cards do not jump on every pointer move; one
+  /// separation pass runs when the resize ends.
+  String? _resizingNodeId;
+
+  // Trackpad pinch / two-finger pan state (mirrors SchemaCanvas).
+  var _pinchBaseScale = 1.0;
+  Offset _pinchPan = Offset.zero;
+  Offset _pinchFocalLocal = Offset.zero;
+
   /// Last-interacted node id. Renders last so it sits on top of the
   /// stack — clicking, dragging, or just touching the header brings the
   /// node forward without changing tab.nodes order.
@@ -212,6 +222,33 @@ class _CanvasState extends State<_Canvas> with SingleTickerProviderStateMixin {
     widget.onViewChanged();
   }
 
+  /// Trackpad pinch-to-zoom and two-finger pan on macOS (same baseline
+  /// integration as `SchemaCanvas`).
+  void _onPanZoomStart(PointerPanZoomStartEvent event) {
+    _pinchBaseScale = widget.tab.scale;
+    _pinchPan = widget.tab.pan + _panDelta;
+    _pinchFocalLocal = event.localPosition;
+  }
+
+  void _onPanZoomUpdate(PointerPanZoomUpdateEvent event) {
+    final newScale = (_pinchBaseScale * event.scale).clamp(0.25, 3.0);
+    final canvasPoint = (_pinchFocalLocal - _pinchPan) / _pinchBaseScale;
+    final newPan = _pinchFocalLocal - canvasPoint * newScale + event.pan;
+    _panDelta = Offset.zero;
+    widget.tab.scale = newScale;
+    widget.tab.pan = newPan;
+    setState(() {});
+    widget.onViewChanged();
+  }
+
+  void _onPanZoomEnd(PointerPanZoomEndEvent event) {
+    if (_panDelta != Offset.zero) {
+      widget.tab.pan += _panDelta;
+      _panDelta = Offset.zero;
+    }
+    AppState.instance.notifyChange();
+  }
+
   /// Push neighbours away from every card that is new or changed size
   /// since the last build. The first build only records sizes, so a
   /// restored canvas keeps the layout the user left it in.
@@ -224,7 +261,7 @@ class _CanvasState extends State<_Canvas> with SingleTickerProviderStateMixin {
     };
     final previous = _lastSizes;
     _lastSizes = sizes;
-    if (previous == null) return;
+    if (previous == null || _resizingNodeId != null) return;
     final grown = <String>{
       for (final entry in sizes.entries)
         if (previous[entry.key] != entry.value) entry.key,
@@ -311,15 +348,19 @@ class _CanvasState extends State<_Canvas> with SingleTickerProviderStateMixin {
                     : () => widget.onRowNodeActivate!(node),
                 onSecondaryTapDown: (globalPosition) =>
                     widget.onNodeContextMenu?.call(node, globalPosition),
-                onResizeUpdate: (deltaCanvas) {
-                  setState(() {
-                    node.width = (node.width + deltaCanvas).clamp(
-                      _kMinNodeWidth,
-                      1000.0,
-                    );
-                  });
+                onResizeStart: () => setState(() => _resizingNodeId = node.id),
+                onResizeWidth: (nextWidth) {
+                  final clamped = nextWidth.clamp(_kMinNodeWidth, 1000.0);
+                  if (clamped == node.width) return;
+                  setState(() => node.width = clamped);
                 },
-                onResizeEnd: AppState.instance.notifyChange,
+                onResizeEnd: () {
+                  setState(() {
+                    _resizingNodeId = null;
+                    _separateFrom({node.id});
+                  });
+                  AppState.instance.notifyChange();
+                },
               ),
             ),
           );
@@ -368,6 +409,9 @@ class _CanvasState extends State<_Canvas> with SingleTickerProviderStateMixin {
     // steal text selection / cell edit gestures).
     return Listener(
       onPointerSignal: _onPointerSignal,
+      onPointerPanZoomStart: _onPanZoomStart,
+      onPointerPanZoomUpdate: _onPanZoomUpdate,
+      onPointerPanZoomEnd: _onPanZoomEnd,
       child: ClipRect(
         child: Stack(
           fit: StackFit.expand,

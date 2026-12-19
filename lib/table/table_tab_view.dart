@@ -733,7 +733,10 @@ class _TableTabViewState extends State<TableTabView> {
     }
     final values = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => InsertRowDialog(policies: tab.editPolicies),
+      builder: (_) => InsertRowDialog(
+        policies: tab.editPolicies,
+        referenceColumns: _currentReferencePicker()?.columns,
+      ),
     );
     if (values == null) return;
     final executor = _executor();
@@ -898,6 +901,26 @@ class _TableTabViewState extends State<TableTabView> {
     await _onCellEdit(
       GridEditEvent(rowIndex, policy.column, oldValue, newRaw),
     );
+  }
+
+  Future<CellWriteOutcome> _saveCellOutcomeFromInspector(
+    EditPolicy policy,
+    Object? newRaw,
+  ) async {
+    final tab = widget.tab;
+    final data = tab.data;
+    final rowIndex = tab.selectedRowIndex;
+    if (data == null || rowIndex == null) {
+      return const CellWriteStale('No row selected.');
+    }
+    final columnIndex = data.columns.indexWhere(
+      (column) => column.name == policy.column,
+    );
+    if (columnIndex < 0) {
+      return CellWriteNotAllowed('"${policy.column}" is not in the loaded grid.');
+    }
+    final oldValue = data.rows[rowIndex][columnIndex];
+    return _writeCell(GridEditEvent(rowIndex, policy.column, oldValue, newRaw));
   }
 
   bool _metadataSqlTrusted() {
@@ -1180,6 +1203,7 @@ class _TableTabViewState extends State<TableTabView> {
       ],
     );
 
+    final referencePicker = _currentReferencePicker();
     return GridWithInspector(
       grid: gridArea,
       inspector: ResultInspectorPanel(
@@ -1193,6 +1217,8 @@ class _TableTabViewState extends State<TableTabView> {
         foreignKeys: tab.foreignKeys,
         connectionId: tab.connectionId,
         onSave: _saveCellFromInspector,
+        onSaveOutcome: _saveCellOutcomeFromInspector,
+        referenceColumns: referencePicker?.columns,
         onFollowLink: _followLink,
       ),
     );

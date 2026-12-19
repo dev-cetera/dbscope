@@ -9,16 +9,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:widgets/widgets.dart';
 
+import '../catalog/column_reference.dart';
 import '../catalog/pg_type.dart';
 import '../catalog/schema_catalog.dart';
+import '../db/cell_write_outcome.dart';
 import '../db/edit_policy.dart';
 import '../grid/cell_value_display.dart';
 import '../grid/inputs/column_input.dart';
+import '../grid/reference/reference_columns.dart';
+import '../grid/reference/reference_picker.dart';
 import '../meta/masked_value.dart';
 import '../meta/meta_cache.dart';
 import '../meta/meta_models.dart';
 import '../meta/ui/description_tooltip.dart';
 import '../meta/ui/meta_menu.dart';
+import '../util/hover_state_mixin.dart';
 import 'ai_info_block.dart';
 
 /// Renders one row as a vertical list of field rows, plus an optional
@@ -49,6 +54,8 @@ class PropertyInspector extends StatelessWidget {
     required this.pkColumns,
     required this.foreignKeys,
     required this.onSave,
+    this.onSaveOutcome,
+    this.referenceColumns,
     this.connectionId,
     this.selectedFollowedColumn,
     this.selectedInboundConstraintKey,
@@ -62,6 +69,15 @@ class PropertyInspector extends StatelessWidget {
   final List<EditPolicy> editPolicies;
   final List<String> pkColumns;
   final List<ForeignKey> foreignKeys;
+
+  /// Optional outcome-returning save hook used by the reference picker so a
+  /// refused write stays open with the database error in place. When null,
+  /// falls back to [onSave].
+  final Future<CellWriteOutcome> Function(EditPolicy policy, Object? newRaw)? onSaveOutcome;
+
+  /// Optional reference columns for showing human labels next to foreign-key
+  /// values and opening the searchable reference picker on edit.
+  final ReferenceColumns? referenceColumns;
 
   /// Used by the right-click "AI Info" affordance to look up the
   /// matching DBML cache entry. When null, the affordance is hidden.
@@ -153,6 +169,8 @@ class PropertyInspector extends StatelessWidget {
               isFollowed: selectedFollowedColumn == column.name,
               onFollowLink: onFollowOutbound == null && onOpenInbound == null ? null : onLink,
               onSave: onSave,
+              onSaveOutcome: onSaveOutcome,
+              referenceColumns: referenceColumns,
               schema: schema,
               table: table,
               connectionId: connectionId,
@@ -199,6 +217,8 @@ class PropertyFieldRow extends StatefulWidget {
     required this.isFollowed,
     required this.onFollowLink,
     required this.onSave,
+    this.onSaveOutcome,
+    this.referenceColumns,
     this.schema,
     this.table,
     this.connectionId,
@@ -214,6 +234,8 @@ class PropertyFieldRow extends StatefulWidget {
   final bool isFollowed;
   final void Function(ForeignKey foreignKey, {required bool incoming})? onFollowLink;
   final Future<void> Function(EditPolicy, Object?) onSave;
+  final Future<CellWriteOutcome> Function(EditPolicy, Object?)? onSaveOutcome;
+  final ReferenceColumns? referenceColumns;
 
   /// Table identification — passed to the AI Info path so it can scope
   /// its DBML lookup correctly.
@@ -229,11 +251,13 @@ class PropertyFieldRow extends StatefulWidget {
   State<PropertyFieldRow> createState() => _PropertyFieldRowState();
 }
 
-class _PropertyFieldRowState extends State<PropertyFieldRow> {
+class _PropertyFieldRowState extends State<PropertyFieldRow> with HoverStateMixin {
   var _editing = false;
   Object? _pending;
   Object? _initial;
   final _aiInfo = AiInfoController();
+  final _editFocus = FocusNode(debugLabel: 'inspector-field-edit');
+  final GlobalKey _fieldKey = GlobalKey();
 
   @override
   void initState() {
@@ -244,6 +268,7 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
 
   @override
   void dispose() {
+    _editFocus.dispose();
     _aiInfo.dispose();
     super.dispose();
   }
@@ -289,10 +314,18 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
     return id == null ? null : MetadataCache.instance.snapshotFor(id);
   }
 
+  ColumnReference? get _reference => widget.referenceColumns?.referenceFor(widget.column.name);
+
   void _startEdit() {
     if (widget.policy.readOnly) {
       final reason = widget.policy.readOnlyReason;
       if (reason != null) showToast(context, reason);
+      return;
+    }
+    final reference = _reference;
+    final refColumns = widget.referenceColumns;
+    if (reference != null && refColumns != null) {
+      unawaited(_startReferencePick(refColumns, reference));
       return;
     }
     final type = widget.column.type;
@@ -305,6 +338,46 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
       _initial = widget.value;
       _pending = widget.value;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editing && _editFocus.canRequestFocus) {
+        _editFocus.requestFocus();
+      }
+    });
+  }
+
+  Future<void> _startReferencePick(
+    ReferenceColumns columns,
+    ColumnReference reference,
+  ) async {
+    final before = widget;
+    final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    await openReferencePickerForField(
+      context,
+      columns: columns,
+      reference: reference,
+      currentValue: widget.value,
+      anchor: anchor,
+      write: (newValueRaw) async {
+        if (!mounted || !_sameRow(before, widget)) {
+          return const CellWriteStale('Selection changed.');
+        }
+        final saveOutcome = widget.onSaveOutcome;
+        if (saveOutcome != null) {
+          return saveOutcome(widget.policy, newValueRaw);
+        }
+        await widget.onSave(widget.policy, newValueRaw);
+        return const CellWriteSaved();
+      },
+    );
+  }
+
+  Future<void> _copyValue() async {
+    final value = widget.value;
+    if (value == null || value is MaskedValue) return;
+    await Clipboard.setData(ClipboardData(text: '$value'));
+    if (mounted) showToast(context, 'Copied ${widget.column.name}');
   }
 
   Future<void> _startJsonDialogEdit() async {
@@ -337,130 +410,160 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isForeignKey = widget.outboundFk != null;
+    final canEdit = !widget.policy.readOnly;
+    final canCopy = widget.value != null && widget.value is! MaskedValue;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: widget.isFollowed ? theme.colorScheme.primary.withValues(alpha: 0.14) : null,
-        border: Border(
-          bottom: BorderSide(color: theme.dividerColor, width: 0.5),
+    return MouseRegion(
+      onEnter: (_) => setHovered(hovered: true),
+      onExit: (_) => setHovered(hovered: false),
+      child: Container(
+        key: _fieldKey,
+        decoration: BoxDecoration(
+          color: widget.isFollowed
+              ? theme.colorScheme.primary.withValues(alpha: 0.14)
+              : (isHovered && !_editing
+                    ? theme.colorScheme.onSurface.withValues(alpha: 0.03)
+                    : null),
+          border: Border(
+            bottom: BorderSide(color: theme.dividerColor, width: 0.5),
+          ),
         ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              if (widget.isPk)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4.0),
-                  child: Icon(
-                    Icons.vpn_key,
-                    size: 11.0,
-                    color: theme.colorScheme.primary,
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (widget.isPk)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4.0),
+                    child: Icon(
+                      Icons.vpn_key,
+                      size: 11.0,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
-                ),
-              if (isForeignKey)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4.0),
-                  child: Icon(
-                    Icons.link,
-                    size: 11.0,
-                    color: theme.colorScheme.secondary,
+                if (isForeignKey)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4.0),
+                    child: Icon(
+                      Icons.link,
+                      size: 11.0,
+                      color: theme.colorScheme.secondary,
+                    ),
                   ),
-                ),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onSecondaryTapDown: (details) => _showContextMenu(details.globalPosition),
-                  child: DescriptionTooltip(
-                    markdown: _description(),
-                    child: Text(
-                      widget.column.name,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: theme.hintColor,
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onSecondaryTapDown: (details) => _showContextMenu(details.globalPosition),
+                    child: DescriptionTooltip(
+                      markdown: _description(),
+                      child: Text(
+                        widget.column.name,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: theme.hintColor,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (widget.column.isMasked)
-                Tooltip(
-                  message: 'Masked for you. Right-click for why.',
-                  child: Icon(
-                    Icons.visibility_off_outlined,
-                    size: 11.0,
-                    color: theme.hintColor,
-                    semanticLabel: 'Masked for you. Right-click for why.',
+                if (isHovered && !_editing && canCopy)
+                  _RowHeaderAction(
+                    tooltip: 'Copy value',
+                    icon: Icons.content_copy,
+                    onTap: () => unawaited(_copyValue()),
                   ),
-                )
-              else if (widget.policy.readOnlyReason != null)
-                Tooltip(
-                  message: widget.policy.readOnlyReason,
-                  child: Icon(
-                    Icons.lock_outline,
-                    size: 11.0,
+                if (isHovered && !_editing && canEdit)
+                  _RowHeaderAction(
+                    tooltip: _reference != null ? 'Pick reference' : 'Edit field',
+                    icon: _reference != null ? Icons.manage_search : Icons.edit_outlined,
+                    onTap: _startEdit,
+                  ),
+                if (widget.column.isMasked)
+                  Tooltip(
+                    message: 'Masked for you. Right-click for why.',
+                    child: Icon(
+                      Icons.visibility_off_outlined,
+                      size: 11.0,
+                      color: theme.hintColor,
+                      semanticLabel: 'Masked for you. Right-click for why.',
+                    ),
+                  )
+                else if (widget.policy.readOnlyReason != null)
+                  Tooltip(
+                    message: widget.policy.readOnlyReason,
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 11.0,
+                      color: theme.hintColor,
+                      semanticLabel: widget.policy.readOnlyReason,
+                    ),
+                  ),
+                const SizedBox(width: 4.0),
+                Text(
+                  widget.column.typeName,
+                  style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.hintColor,
-                    semanticLabel: widget.policy.readOnlyReason,
+                    fontSize: 9.0,
                   ),
                 ),
-              const SizedBox(width: 4.0),
-              Text(
-                widget.column.typeName,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.hintColor,
-                  fontSize: 9.0,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2.0),
-          if (_editing) _editor(theme) else _display(theme),
-        ],
+              ],
+            ),
+            const SizedBox(height: 3.0),
+            if (_editing) _editor(theme) else _display(theme),
+          ],
+        ),
       ),
     );
   }
 
   Widget _editor(ThemeData theme) {
+    final singleLine = !widget.policy.multiLine;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): _cancel,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _commit,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): _commit,
+        if (singleLine) const SingleActivator(LogicalKeyboardKey.enter): _commit,
+        if (singleLine) const SingleActivator(LogicalKeyboardKey.numpadEnter): _commit,
       },
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: ColumnInput.forPolicy(
               policy: widget.policy,
               value: _pending,
+              compact: true,
+              focusNode: _editFocus,
               onChanged: (value) => setState(() => _pending = value),
+              onQuickCommit: (value) {
+                _pending = value;
+                unawaited(_commit());
+              },
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 18.0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Save (Cmd+Enter)',
-                  icon: const Icon(Icons.check, size: 16.0, semanticLabel: 'Save (Cmd+Enter)'),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(2.0),
-                  constraints: const BoxConstraints(),
-                  onPressed: _commit,
-                ),
-                IconButton(
-                  tooltip: 'Cancel (Esc)',
-                  icon: const Icon(Icons.close, size: 16.0, semanticLabel: 'Cancel (Esc)'),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(2.0),
-                  constraints: const BoxConstraints(),
-                  onPressed: _cancel,
-                ),
-              ],
-            ),
+          const SizedBox(width: 4.0),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: singleLine ? 'Save (Enter)' : 'Save (Cmd/Ctrl+Enter)',
+                icon: const Icon(Icons.check, size: 16.0, semanticLabel: 'Save'),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(2.0),
+                constraints: const BoxConstraints(),
+                onPressed: _commit,
+              ),
+              IconButton(
+                tooltip: 'Cancel (Esc)',
+                icon: const Icon(Icons.close, size: 16.0, semanticLabel: 'Cancel (Esc)'),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(2.0),
+                constraints: const BoxConstraints(),
+                onPressed: _cancel,
+              ),
+            ],
           ),
         ],
       ),
@@ -485,7 +588,9 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
 
   Widget _display(ThemeData theme) {
     final canEdit = !widget.policy.readOnly;
-    final display = CellValueDisplay(
+    final refColumns = widget.referenceColumns;
+    final hasReference = refColumns != null && _reference != null;
+    Widget buildValue(String? referenceLabel) => CellValueDisplay(
       value: widget.value,
       pgType: widget.column.type,
       columnName: widget.column.name,
@@ -493,7 +598,16 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
       inboundRefs: widget.inboundRefs,
       onFollowLink: widget.onFollowLink,
       display: _displaySpec(),
+      referenceLabel: referenceLabel,
     );
+    final display = hasReference
+        ? ListenableBuilder(
+            listenable: refColumns,
+            builder: (context, _) => buildValue(
+              refColumns.labelFor(widget.column.name, widget.value),
+            ),
+          )
+        : buildValue(null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -503,7 +617,9 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
           onDoubleTap: canEdit ? _startEdit : null,
           onSecondaryTapDown: (details) => _showContextMenu(details.globalPosition),
           child: MouseRegion(
-            cursor: canEdit ? SystemMouseCursors.text : SystemMouseCursors.basic,
+            cursor: canEdit
+                ? (hasReference ? SystemMouseCursors.click : SystemMouseCursors.text)
+                : SystemMouseCursors.basic,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2.0),
               child: display,
@@ -577,6 +693,44 @@ class _PropertyFieldRowState extends State<PropertyFieldRow> {
       column: widget.column.name,
       typeName: widget.column.typeName,
       currentValue: withhold ? null : widget.value,
+    );
+  }
+}
+
+class _RowHeaderAction extends StatelessWidget {
+  const _RowHeaderAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 4.0),
+      child: Tooltip(
+        message: tooltip,
+        child: Semantics(
+          container: true,
+          button: true,
+          label: tooltip,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(2.0),
+                child: Icon(icon, size: 12.0, color: theme.hintColor),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

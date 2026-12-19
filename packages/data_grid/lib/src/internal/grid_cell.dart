@@ -35,6 +35,7 @@ class GridCell<TypeTag> extends StatefulWidget {
     this.onDoubleTap,
     this.onEditChanged,
     this.onCommit,
+    this.onCommitAndMove,
     this.onCancel,
   });
   final Object? value;
@@ -58,6 +59,10 @@ class GridCell<TypeTag> extends StatefulWidget {
   final VoidCallback? onDoubleTap;
   final ValueChanged<Object?>? onEditChanged;
   final VoidCallback? onCommit;
+
+  /// Commits the current edit and advances focus by `deltaCol` cells (+1 for
+  /// Tab, -1 for Shift+Tab). Falls back to [onCommit] when null.
+  final void Function(int deltaCol)? onCommitAndMove;
   final VoidCallback? onCancel;
 
   bool get isEditable => editor?.canEdit(column) ?? false;
@@ -115,6 +120,15 @@ class _GridCellState<TypeTag> extends State<GridCell<TypeTag>> {
   }
 
   void _commit() => widget.onCommit?.call();
+
+  void _commitAndMove(int deltaCol) {
+    final move = widget.onCommitAndMove;
+    if (move != null) {
+      move(deltaCol);
+    } else {
+      _commit();
+    }
+  }
 
   void _cancel() => widget.onCancel?.call();
 
@@ -180,11 +194,18 @@ class _GridCellState<TypeTag> extends State<GridCell<TypeTag>> {
 
   Widget _editor() {
     final editor = widget.editor!;
+    // Shift+Enter is intentionally unbound so multi-line TextFields insert a
+    // newline inline; plain Enter, NumpadEnter, and Cmd/Ctrl+Enter commit.
+    // Tab / Shift+Tab commit and move to the next / previous cell.
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): _cancel,
         const SingleActivator(LogicalKeyboardKey.enter): _commit,
-        const SingleActivator(LogicalKeyboardKey.tab): _commit,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): _commit,
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): _commit,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): _commit,
+        const SingleActivator(LogicalKeyboardKey.tab): () => _commitAndMove(1),
+        const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _commitAndMove(-1),
       },
       child: Focus(
         focusNode: _editFocus,

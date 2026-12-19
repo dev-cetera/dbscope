@@ -33,44 +33,59 @@ class Resizable extends StatefulWidget {
 }
 
 class _ResizableState extends State<Resizable> {
-  /// Width of the drag in progress; null when no drag is running.
-  double? _dragWidth;
+  /// Unclamped width during a drag in progress; null when idle.
+  /// Keeping it unclamped while clamping only for display/commit ensures
+  /// dragging past [Resizable.minWidth]/[Resizable.maxWidth] and back keeps
+  /// the handle aligned with the cursor instead of jumping immediately on
+  /// reversal.
+  double? _rawDragWidth;
+  var _hovered = false;
+
+  double? get _clampedDragWidth => _rawDragWidth?.clamp(widget.minWidth, widget.maxWidth);
 
   void _endDrag() {
-    final width = _dragWidth;
+    final width = _clampedDragWidth;
     if (width == null) return;
-    setState(() => _dragWidth = null);
+    setState(() => _rawDragWidth = null);
     if (width != widget.width) widget.onResized(width);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDragging = _rawDragWidth != null;
+    final active = _hovered || isDragging;
     final handle = MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: (_) => setState(() => _dragWidth = widget.width),
+        onHorizontalDragStart: (_) => setState(() => _rawDragWidth = widget.width),
         onHorizontalDragUpdate: (details) {
           final delta = widget.side == ResizeSide.right ? details.delta.dx : -details.delta.dx;
-          final next = ((_dragWidth ?? widget.width) + delta).clamp(
-            widget.minWidth,
-            widget.maxWidth,
-          );
-          if (next != _dragWidth) setState(() => _dragWidth = next);
+          final prevClamped = _clampedDragWidth;
+          _rawDragWidth = (_rawDragWidth ?? widget.width) + delta;
+          if (_clampedDragWidth != prevClamped) setState(() {});
         },
         onHorizontalDragEnd: (_) => _endDrag(),
         onHorizontalDragCancel: _endDrag,
         child: Container(
-          width: 5.0,
+          width: 6.0,
           color: Colors.transparent,
           alignment: Alignment.center,
-          child: Container(width: 1.0, color: theme.dividerColor),
+          child: Container(
+            width: active ? 2.0 : 1.0,
+            color:
+                active
+                    ? theme.colorScheme.primary.withValues(alpha: isDragging ? 0.9 : 0.55)
+                    : theme.dividerColor,
+          ),
         ),
       ),
     );
     return SizedBox(
-      width: _dragWidth ?? widget.width,
+      width: _clampedDragWidth ?? widget.width,
       child: Row(
         children: [
           if (widget.side == ResizeSide.left) handle,

@@ -72,35 +72,42 @@ class _SchemaTabViewState extends State<SchemaTabView> {
         nameCounts[table.name] = (nameCounts[table.name] ?? 0) + 1;
       }
 
+      // Fetch columns and primary keys in bounded batches so large schemas
+      // (90+ tables) do not wait on hundreds of sequential round-trips.
+      const batchSize = 8;
       final nodes = <SchemaNodeData>[];
-      for (final (schemaName, table) in diagramTables) {
-        final columns = force
-            ? await catalog.listColumns(schemaName, table.name)
-            : (tab.cachedColumns(schemaName, table.name) ??
-                  await catalog.listColumns(schemaName, table.name));
-        tab.setCachedColumns(schemaName, table.name, columns);
-        final primaryKeyColumns = (await catalog.primaryKey(
-          schemaName,
-          table.name,
-        )).toSet();
-        nodes.add(
-          SchemaNodeData(
-            id: '$schemaName.${table.name}',
-            schema: schemaName,
-            tableName: table.name,
-            // Disambiguate cards when the same table name exists in more
-            // than one schema; single-schema names stay uncluttered.
-            subtitle: (nameCounts[table.name] ?? 0) > 1 ? schemaName : null,
-            fields: [
-              for (final column in columns)
-                SchemaFieldSpec(
-                  name: column.name,
-                  typeLabel: column.typeName,
-                  pk: primaryKeyColumns.contains(column.name),
-                ),
-            ],
-          ),
-        );
+      for (var i = 0; i < diagramTables.length; i += batchSize) {
+        final end = (i + batchSize).clamp(0, diagramTables.length);
+        final batch = diagramTables.sublist(i, end);
+        final batchNodes = await Future.wait([
+          for (final (schemaName, table) in batch)
+            () async {
+              final cached = force ? null : tab.cachedColumns(schemaName, table.name);
+              final (columns, primaryKeyColumns) = await (
+                cached != null ? Future.value(cached) : catalog.listColumns(schemaName, table.name),
+                catalog.primaryKey(schemaName, table.name),
+              ).wait;
+              tab.setCachedColumns(schemaName, table.name, columns);
+              final pkSet = primaryKeyColumns.toSet();
+              return SchemaNodeData(
+                id: '$schemaName.${table.name}',
+                schema: schemaName,
+                tableName: table.name,
+                // Disambiguate cards when the same table name exists in more
+                // than one schema; single-schema names stay uncluttered.
+                subtitle: (nameCounts[table.name] ?? 0) > 1 ? schemaName : null,
+                fields: [
+                  for (final column in columns)
+                    SchemaFieldSpec(
+                      name: column.name,
+                      typeLabel: column.typeName,
+                      pk: pkSet.contains(column.name),
+                    ),
+                ],
+              );
+            }(),
+        ]);
+        nodes.addAll(batchNodes);
       }
 
       final foreignKeys = await catalog.listForeignKeys();

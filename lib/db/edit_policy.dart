@@ -11,6 +11,7 @@ class EditPolicy {
     required this.nullable,
     required this.isGenerated,
     required this.isIdentity,
+    this.hasDefault = false,
     required this.readOnly,
     required this.multiLine,
     required this.nullIfBlank,
@@ -30,7 +31,11 @@ class EditPolicy {
   final bool nullable;
   final bool isGenerated;
   final bool isIdentity;
+  final bool hasDefault;
   final bool readOnly;
+
+  /// True when a new row must supply a value (NOT NULL with no server default).
+  bool get isRequiredOnInsert => !nullable && !hasDefault && !isGenerated && !isIdentity;
   final bool multiLine;
   final bool nullIfBlank;
   final List<String>? enumValues;

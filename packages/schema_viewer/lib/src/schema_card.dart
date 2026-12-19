@@ -7,7 +7,7 @@ import 'type_colors.dart';
 
 /// How long the card takes to fade and re-style when it is selected,
 /// highlighted or dimmed.
-const _kCardStateTransition = Duration(milliseconds: 120);
+const _kCardStateTransition = Duration(milliseconds: 80);
 
 /// The one card the schema viewer renders. Visually deliberate enough
 /// that the host app can drop it into a full ER diagram, a single-row

@@ -12,6 +12,17 @@ import 'edit_policy.dart';
 /// guard compares them as Postgres text.
 const _pgGeometricTypes = {'point', 'line', 'lseg', 'box', 'path', 'polygon', 'circle'};
 
+/// Wraps a string that must be written verbatim rather than turned into
+/// SQL NULL by [EditPolicy.nullIfBlank] (for example, an explicit empty-string
+/// foreign-key choice from the reference picker).
+class ExplicitText {
+  const ExplicitText(this.text);
+  final String text;
+
+  @override
+  String toString() => text;
+}
+
 class UpdateResult {
   const UpdateResult({required this.affectedRows, required this.newValue});
   final int affectedRows;
@@ -171,10 +182,15 @@ class CellEditor {
 
   static Object? parseValue(EditPolicy policy, Object? raw) {
     if (raw == null) return null;
-    if (raw is String && raw.isEmpty) {
+    final Object value;
+    if (raw is ExplicitText) {
+      value = raw.text;
+    } else if (raw is String && raw.isEmpty) {
       return policy.nullIfBlank ? null : '';
+    } else {
+      value = raw;
     }
-    final text = raw is String ? raw : raw.toString();
+    final text = value is String ? value : value.toString();
     switch (policy.type) {
       case PgType.int2:
       case PgType.int4:
@@ -192,7 +208,7 @@ class CellEditor {
       case PgType.doublePrecision:
         return num.parse(text);
       case PgType.bool_:
-        if (raw is bool) return raw;
+        if (value is bool) return value;
         final lower = text.toLowerCase();
         if (lower == 'true' || lower == 't' || lower == '1') return true;
         if (lower == 'false' || lower == 'f' || lower == '0') return false;

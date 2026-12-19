@@ -59,6 +59,8 @@ class TabStrip extends StatelessWidget {
                     buildDefaultDragHandles: false,
                     proxyDecorator: (child, index, animation) => Material(
                       color: Colors.transparent,
+                      elevation: 4.0,
+                      shadowColor: Colors.black.withValues(alpha: 0.35),
                       child: child,
                     ),
                     // onReorderItem's newIndex already accounts for the
@@ -171,16 +173,19 @@ class _TabState extends State<_Tab> with HoverStateMixin {
     final showClose = (isActive || isHovered) && !isPinned;
 
     // Active = body surface so the tab visually merges with the panel
-    // below. Inactive = strip background so it blends with the chrome.
-    final background = isActive ? palette.surface : TabStrip.stripBgFor(palette);
+    // below. Inactive = strip background, lightly tinted on hover.
+    final stripBg = TabStrip.stripBgFor(palette);
+    final background = isActive
+        ? palette.surface
+        : (isHovered ? Color.alphaBlend(palette.text.withValues(alpha: 0.06), stripBg) : stripBg);
     final onBgBase = ThemeData.estimateBrightnessForColor(background) == Brightness.dark
         ? Colors.white
         : Colors.black;
-    final foreground = isActive ? onBgBase : onBgBase.withValues(alpha: 0.6);
+    final foreground = isActive ? onBgBase : onBgBase.withValues(alpha: isHovered ? 0.85 : 0.6);
     final accent = palette.accent;
 
     return MouseRegion(
-      cursor: SystemMouseCursors.basic,
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setHovered(hovered: true),
       onExit: (_) => setHovered(hovered: false),
       child: Listener(

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../grid_data.dart';
@@ -21,6 +24,7 @@ class GridHeader<TypeTag> extends StatelessWidget {
     required this.onSortToggle,
     required this.onWidthChanged,
     required this.onReorder,
+    this.onAutoFitColumn,
     this.headerBuilder,
   });
   final GridData<TypeTag> data;
@@ -31,6 +35,7 @@ class GridHeader<TypeTag> extends StatelessWidget {
   final bool sortDescending;
   final void Function(int originalIdx)? onSortToggle;
   final void Function(int originalIdx, double width) onWidthChanged;
+  final void Function(int originalIdx)? onAutoFitColumn;
   final void Function(int fromView, int toView) onReorder;
   final Widget Function(BuildContext context, int columnIdx, Widget header)? headerBuilder;
 
@@ -58,6 +63,7 @@ class GridHeader<TypeTag> extends StatelessWidget {
               sortDescending: sortDescending,
               onSortToggle: onSortToggle,
               onWidthChanged: onWidthChanged,
+              onAutoFitColumn: onAutoFitColumn,
               onReorder: onReorder,
               headerBuilder: headerBuilder,
             ),
@@ -78,9 +84,16 @@ const double _kResizeHandleWidth = 10;
 /// incremental form keeps only the last delta and the column falls
 /// behind the cursor.
 class _ColumnResizeHandle extends StatefulWidget {
-  const _ColumnResizeHandle({required this.width, required this.onChanged});
+  const _ColumnResizeHandle({
+    required this.width,
+    required this.accentColor,
+    required this.onChanged,
+    this.onDoubleTap,
+  });
   final double width;
+  final Color accentColor;
   final ValueChanged<double> onChanged;
+  final VoidCallback? onDoubleTap;
 
   @override
   State<_ColumnResizeHandle> createState() => _ColumnResizeHandleState();
@@ -89,19 +102,74 @@ class _ColumnResizeHandle extends StatefulWidget {
 class _ColumnResizeHandleState extends State<_ColumnResizeHandle> {
   var _startWidth = 0.0;
   var _startX = 0.0;
+  var _hovered = false;
+  var _dragging = false;
+  Offset? _downPos;
+  Timer? _doubleClickWindow;
+
+  @override
+  void dispose() {
+    _doubleClickWindow?.cancel();
+    super.dispose();
+  }
+
+  /// Tracks stationary double-clicks via raw pointer events so no tap or
+  /// double-tap recognizer competes with horizontal drags in the gesture arena.
+  void _onPointerDown(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.mouse && event.buttons != kPrimaryButton) return;
+    _downPos = event.position;
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    final down = _downPos;
+    _downPos = null;
+    if (down == null || widget.onDoubleTap == null) return;
+    if ((event.position - down).distance > kTouchSlop) return;
+    final window = _doubleClickWindow;
+    if (window != null && window.isActive) {
+      window.cancel();
+      _doubleClickWindow = null;
+      widget.onDoubleTap!();
+      return;
+    }
+    _doubleClickWindow = Timer(kDoubleTapTimeout, () {});
+  }
 
   @override
   Widget build(BuildContext context) {
+    final active = _hovered || _dragging;
     return MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
-      child: GestureDetector(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Listener(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (details) {
-          _startWidth = widget.width;
-          _startX = details.globalPosition.dx;
-        },
-        onHorizontalDragUpdate: (details) => widget.onChanged(
-          _startWidth + details.globalPosition.dx - _startX,
+        onPointerDown: _onPointerDown,
+        onPointerUp: _onPointerUp,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: (details) {
+            _startWidth = widget.width;
+            _startX = details.globalPosition.dx;
+            setState(() => _dragging = true);
+          },
+          onHorizontalDragUpdate: (details) {
+            _doubleClickWindow?.cancel();
+            widget.onChanged(
+              _startWidth + details.globalPosition.dx - _startX,
+            );
+          },
+          onHorizontalDragEnd: (_) => setState(() => _dragging = false),
+          onHorizontalDragCancel: () => setState(() => _dragging = false),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              width: active ? 2.0 : 0.0,
+              color: active
+                  ? widget.accentColor.withValues(alpha: _dragging ? 0.95 : 0.6)
+                  : Colors.transparent,
+            ),
+          ),
         ),
       ),
     );
@@ -120,6 +188,7 @@ class _HeaderCell<TypeTag> extends StatelessWidget {
     required this.sortDescending,
     required this.onSortToggle,
     required this.onWidthChanged,
+    required this.onAutoFitColumn,
     required this.onReorder,
     required this.headerBuilder,
   });
@@ -133,6 +202,7 @@ class _HeaderCell<TypeTag> extends StatelessWidget {
   final bool sortDescending;
   final void Function(int originalIdx)? onSortToggle;
   final void Function(int originalIdx, double width) onWidthChanged;
+  final void Function(int originalIdx)? onAutoFitColumn;
   final void Function(int fromView, int toView) onReorder;
   final Widget Function(BuildContext context, int columnIdx, Widget header)? headerBuilder;
 
@@ -265,7 +335,9 @@ class _HeaderCell<TypeTag> extends StatelessWidget {
           width: _kResizeHandleWidth,
           child: _ColumnResizeHandle(
             width: width,
+            accentColor: style.accent,
             onChanged: (next) => onWidthChanged(originalIndex, next),
+            onDoubleTap: onAutoFitColumn == null ? null : () => onAutoFitColumn!(originalIndex),
           ),
         ),
       ],

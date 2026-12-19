@@ -74,8 +74,8 @@ class _NavigatorTabViewState extends State<NavigatorTabView> {
         if (natural == null) return;
         _hScroll.animateTo(
           natural,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutCubic,
         );
       });
     }

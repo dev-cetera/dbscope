@@ -68,7 +68,8 @@ Future<void> _doubleTap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-EditableText _editable(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText));
+EditableText _editable(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText));
 
 void main() {
   testWidgets('a single click on an editable cell selects without waiting', (tester) async {
@@ -155,5 +156,92 @@ void main() {
 
     expect(find.byType(TextField), findsOneWidget);
     expect(controller.selection, const TextSelection.collapsed(offset: 4));
+  });
+
+  testWidgets('Tab commits inline edit and moves focus to the next cell across rows', (
+    tester,
+  ) async {
+    final edits = <GridEditEvent>[];
+    final selectedRows = <int?>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DataGrid<String>(
+            data: const GridData<String>(
+              columns: [
+                GridColumnSpec<String>(name: 'first'),
+                GridColumnSpec<String>(name: 'second'),
+              ],
+              rows: [
+                <Object?>['a1', 'b1'],
+                <Object?>['a2', 'b2'],
+              ],
+            ),
+            cellEditor: const _TextEditor(),
+            onCellEdit: edits.add,
+            onRowSelected: selectedRows.add,
+          ),
+        ),
+      ),
+    );
+
+    await _doubleTap(tester, find.text('a1'));
+    await tester.enterText(find.byType(TextField), 'a1_edited');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    expect(edits.map((e) => (e.rowIdx, e.column, e.newValueRaw)), [(0, 'first', 'a1_edited')]);
+    // Pressing Enter now edits the next cell ('b1') because Tab moved focus there.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(_editable(tester).controller.text, 'b1');
+
+    // Tab at the last column of row 0 wraps focus to row 1 col 0 ('a2').
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(selectedRows.last, 1);
+
+    // Shift+Tab steps back to row 0 col 1 ('b1').
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(selectedRows.last, 0);
+  });
+
+  testWidgets('double-clicking a column resize handle auto-fits the column width', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: DataGrid<String>(
+            data: GridData<String>(
+              columns: [
+                GridColumnSpec<String>(name: 'c', defaultWidth: 80.0),
+              ],
+              rows: [
+                <Object?>['a much wider cell value that needs more room'],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final cellBefore = tester.getRect(
+      find.text('a much wider cell value that needs more room'),
+    );
+    final headerRect = tester.getRect(find.text('c'));
+    // Hit the right-edge resize strip of the 80 px column (starting after the 52 px gutter).
+    final handlePoint = Offset(52.0 + 80.0 - 3.0, headerRect.center.dy);
+    await tester.tapAt(handlePoint);
+    await tester.pump(kDoubleTapMinTime);
+    await tester.tapAt(handlePoint);
+    await tester.pumpAndSettle();
+
+    final cellAfter = tester.getRect(
+      find.text('a much wider cell value that needs more room'),
+    );
+    expect(cellAfter.width, greaterThan(cellBefore.width + 80.0));
   });
 }

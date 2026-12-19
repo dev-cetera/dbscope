@@ -28,44 +28,56 @@ class VResizable extends StatefulWidget {
 }
 
 class _VResizableState extends State<VResizable> {
-  /// Height of the drag in progress; null when no drag is running.
-  double? _dragHeight;
+  /// Unclamped height during a drag in progress; null when idle. See
+  /// `Resizable` for why clamping happens only on display and commit.
+  double? _rawDragHeight;
+  var _hovered = false;
+
+  double? get _clampedDragHeight => _rawDragHeight?.clamp(widget.minHeight, widget.maxHeight);
 
   void _endDrag() {
-    final height = _dragHeight;
+    final height = _clampedDragHeight;
     if (height == null) return;
-    setState(() => _dragHeight = null);
+    setState(() => _rawDragHeight = null);
     if (height != widget.height) widget.onResized(height);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDragging = _rawDragHeight != null;
+    final active = _hovered || isDragging;
     final handle = MouseRegion(
       cursor: SystemMouseCursors.resizeRow,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onVerticalDragStart: (_) => setState(() => _dragHeight = widget.height),
+        onVerticalDragStart: (_) => setState(() => _rawDragHeight = widget.height),
         onVerticalDragUpdate: (details) {
           final delta = widget.side == VResizeSide.bottom ? details.delta.dy : -details.delta.dy;
-          final next = ((_dragHeight ?? widget.height) + delta).clamp(
-            widget.minHeight,
-            widget.maxHeight,
-          );
-          if (next != _dragHeight) setState(() => _dragHeight = next);
+          final prevClamped = _clampedDragHeight;
+          _rawDragHeight = (_rawDragHeight ?? widget.height) + delta;
+          if (_clampedDragHeight != prevClamped) setState(() {});
         },
         onVerticalDragEnd: (_) => _endDrag(),
         onVerticalDragCancel: _endDrag,
         child: Container(
-          height: 5.0,
+          height: 6.0,
           color: Colors.transparent,
           alignment: Alignment.center,
-          child: Container(height: 1.0, color: theme.dividerColor),
+          child: Container(
+            height: active ? 2.0 : 1.0,
+            color:
+                active
+                    ? theme.colorScheme.primary.withValues(alpha: isDragging ? 0.9 : 0.55)
+                    : theme.dividerColor,
+          ),
         ),
       ),
     );
     return SizedBox(
-      height: _dragHeight ?? widget.height,
+      height: _clampedDragHeight ?? widget.height,
       child: Column(
         children: [
           if (widget.side == VResizeSide.top) handle,

@@ -5,6 +5,7 @@ class _RawTextInput extends StatefulWidget {
     required this.value,
     required this.enabled,
     required this.onChanged,
+    this.compact = false,
     this.multiLine = false,
     this.monospace = false,
     this.hint,
@@ -16,6 +17,7 @@ class _RawTextInput extends StatefulWidget {
   });
   final String? value;
   final bool enabled;
+  final bool compact;
   final bool multiLine;
   final bool monospace;
   final String? hint;
@@ -32,16 +34,25 @@ class _RawTextInput extends StatefulWidget {
 
 class _RawTextInputState extends State<_RawTextInput> {
   late final TextEditingController _textController;
+  late String _lastReportedText;
 
   @override
   void initState() {
     super.initState();
-    _textController = TextEditingController(text: widget.value ?? '');
+    final initial = widget.value ?? '';
+    _lastReportedText = initial;
+    _textController = TextEditingController(text: initial);
     _textController.addListener(_handleChange);
   }
 
   void _handleChange() {
-    widget.onChanged(_textController.text);
+    // TextEditingController notifies on selection/caret moves too; only
+    // report actual text changes so clicking into a field does not mark
+    // it dirty or touched.
+    final next = _textController.text;
+    if (next == _lastReportedText) return;
+    _lastReportedText = next;
+    widget.onChanged(next);
   }
 
   @override
@@ -49,6 +60,7 @@ class _RawTextInputState extends State<_RawTextInput> {
     super.didUpdateWidget(oldWidget);
     final incoming = widget.value ?? '';
     if (incoming != _textController.text) {
+      _lastReportedText = incoming;
       _textController.removeListener(_handleChange);
       _textController.value = TextEditingValue(
         text: incoming,
@@ -70,15 +82,15 @@ class _RawTextInputState extends State<_RawTextInput> {
     final palette = AppPalette.of(context);
     final style = TextStyle(
       color: widget.enabled ? palette.text : palette.mutedText,
-      fontSize: palette.bodyFontSize,
+      fontSize: widget.compact ? palette.smallFontSize : palette.bodyFontSize,
       fontFamily: widget.monospace ? palette.monoFontFamily : palette.uiFontFamily,
     );
     final field = TextField(
       controller: _textController,
       focusNode: widget.focusNode,
       enabled: widget.enabled,
-      maxLines: widget.multiLine ? 5 : 1,
-      minLines: widget.multiLine ? 3 : 1,
+      maxLines: widget.compact ? (widget.multiLine ? 3 : 1) : (widget.multiLine ? 5 : 1),
+      minLines: widget.compact ? 1 : (widget.multiLine ? 3 : 1),
       inputFormatters: widget.formatters,
       keyboardType: widget.keyboardType,
       style: style,
@@ -86,8 +98,8 @@ class _RawTextInputState extends State<_RawTextInput> {
       cursorWidth: 1,
       decoration: InputDecoration(
         isCollapsed: true,
-        contentPadding: const EdgeInsets.symmetric(
-          vertical: 6.0,
+        contentPadding: EdgeInsets.symmetric(
+          vertical: widget.compact ? 3.0 : 6.0,
           horizontal: 4.0,
         ),
         border: InputBorder.none,
@@ -97,7 +109,8 @@ class _RawTextInputState extends State<_RawTextInput> {
         hintText: widget.hint,
         hintStyle: TextStyle(
           color: palette.mutedText,
-          fontSize: palette.bodyFontSize,
+          fontSize: widget.compact ? palette.smallFontSize : palette.bodyFontSize,
+          fontStyle: widget.hint == 'NULL' ? FontStyle.italic : null,
           fontFamily: palette.uiFontFamily,
         ),
         fillColor: Colors.transparent,
@@ -106,6 +119,9 @@ class _RawTextInputState extends State<_RawTextInput> {
     );
     return _Field(
       enabled: widget.enabled,
+      padding: widget.compact
+          ? const EdgeInsets.symmetric(horizontal: 2.0)
+          : const EdgeInsets.symmetric(horizontal: 4.0, vertical: 1.0),
       child: Row(
         children: [
           if (widget.prefix != null)

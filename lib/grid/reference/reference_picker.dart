@@ -44,8 +44,27 @@ Future<void> openReferencePicker(
   required ReferencePickerHost host,
   required ColumnReference reference,
   required g.CellDialogRequest<PgType> request,
+}) => openReferencePickerForField(
+  context,
+  columns: host.columns,
+  reference: reference,
+  currentValue: request.currentValue,
+  anchor: request.anchor,
+  write: (newValueRaw) => host.write(request.rowIdx, reference.column, newValueRaw),
+);
+
+/// Opens the reference picker popover anchored to [anchor] (global rect),
+/// writing the chosen value through [write]. Shared by the grid, the
+/// property inspector, and the insert-row dialog.
+Future<void> openReferencePickerForField(
+  BuildContext context, {
+  required ReferenceColumns columns,
+  required ColumnReference reference,
+  required Object? currentValue,
+  required Rect anchor,
+  required Future<CellWriteOutcome> Function(Object? newValueRaw) write,
 }) async {
-  final load = await host.columns.choicesFor(reference);
+  final load = await columns.choicesFor(reference);
   if (!context.mounted) return;
   final ReferenceChoiceSource source;
   switch (load) {
@@ -57,7 +76,7 @@ Future<void> openReferencePicker(
   }
   final ReferenceSelection initial;
   try {
-    initial = ReferenceSelection.fromCell(request.currentValue, reference.cardinality);
+    initial = ReferenceSelection.fromCell(currentValue, reference.cardinality);
   } on FormatException catch (error) {
     showToast(context, 'This cell can’t be picked from a list: ${error.message}');
     return;
@@ -66,16 +85,16 @@ Future<void> openReferencePicker(
     reference: reference,
     source: source,
     initial: initial,
-    save: (selection) => host.write(request.rowIdx, reference.column, selection.editValue),
-    onChoicesRead: (choices) => host.columns.remember(reference.column, choices),
+    save: (selection) => write(selection.editValue),
+    onChoicesRead: (choices) => columns.remember(reference.column, choices),
   );
   unawaited(model.start());
   try {
-    await showDialog<void>(
+    await showGeneralDialog<void>(
       context: context,
       barrierColor: Colors.transparent,
-      useSafeArea: false,
-      builder: (_) => ReferencePicker(model: model, anchor: request.anchor),
+      transitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => ReferencePicker(model: model, anchor: anchor),
     );
   } finally {
     model.dispose();

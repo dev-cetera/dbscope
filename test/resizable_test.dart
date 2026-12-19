@@ -17,7 +17,7 @@ void main() {
         home: Align(
           alignment: Alignment.topLeft,
           child: Resizable(
-            width: 100.0,
+            width: 150.0,
             onResized: widths.add,
             child: const SizedBox(),
           ),
@@ -34,12 +34,57 @@ void main() {
     await gesture.moveBy(const Offset(10.0, 0.0));
     await tester.pump();
 
-    expect(tester.getSize(find.byType(Resizable)).width, 130.0);
+    final liveWidth = tester.getSize(find.byType(Resizable)).width;
+    expect(liveWidth, greaterThan(150.0));
     expect(widths, isEmpty);
 
     await gesture.up();
     await tester.pump();
 
+    expect(widths, <double>[liveWidth]);
+  });
+
+  testWidgets('dragging past minWidth and reversing stays clamped until cursor returns', (
+    tester,
+  ) async {
+    final widths = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: Resizable(
+            width: 150.0,
+            onResized: widths.add,
+            child: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+
+    final rect = tester.getRect(find.byType(Resizable));
+    final gesture = await tester.startGesture(
+      Offset(rect.right - 2.0, rect.center.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    // Drag 80px left (50px past minWidth 120).
+    await gesture.moveBy(const Offset(-40.0, 0.0));
+    await gesture.moveBy(const Offset(-40.0, 0.0));
+    await tester.pump();
+    expect(tester.getSize(find.byType(Resizable)).width, 120.0);
+
+    // Move 30px back right: cursor is still 20px left of the handle edge,
+    // so the panel must stay at minWidth rather than jumping to 150.
+    await gesture.moveBy(const Offset(30.0, 0.0));
+    await tester.pump();
+    expect(tester.getSize(find.byType(Resizable)).width, 120.0);
+
+    // Move another 30px right (10px past minWidth): now it grows to 130.
+    await gesture.moveBy(const Offset(30.0, 0.0));
+    await tester.pump();
+    expect(tester.getSize(find.byType(Resizable)).width, 130.0);
+
+    await gesture.up();
+    await tester.pump();
     expect(widths, <double>[130.0]);
   });
 

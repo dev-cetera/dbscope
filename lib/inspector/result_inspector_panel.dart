@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:widgets/widgets.dart';
 
 import '../catalog/schema_catalog.dart';
+import '../db/cell_write_outcome.dart';
 import '../db/edit_policy.dart';
 import '../grid/data_grid.dart';
+import '../grid/reference/reference_columns.dart';
 import '../shell/app_state.dart';
 import 'property_inspector.dart';
 
@@ -28,6 +30,8 @@ class ResultInspectorPanel extends StatelessWidget {
     this.foreignKeys = const [],
     this.connectionId,
     this.onSave,
+    this.onSaveOutcome,
+    this.referenceColumns,
     this.onFollowLink,
   });
   final String? schema;
@@ -40,6 +44,8 @@ class ResultInspectorPanel extends StatelessWidget {
   final List<ForeignKey> foreignKeys;
   final String? connectionId;
   final Future<void> Function(EditPolicy, Object?)? onSave;
+  final Future<CellWriteOutcome> Function(EditPolicy, Object?)? onSaveOutcome;
+  final ReferenceColumns? referenceColumns;
   final void Function(ForeignKey foreignKey, {required bool incoming})? onFollowLink;
 
   static Future<void> _noopSave(EditPolicy _, Object? _) async {}
@@ -109,6 +115,8 @@ class ResultInspectorPanel extends StatelessWidget {
                 foreignKeys: foreignKeys,
                 connectionId: connectionId,
                 onSave: onSave ?? _noopSave,
+                onSaveOutcome: onSaveOutcome,
+                referenceColumns: referenceColumns,
                 onFollowOutbound: onFollowLink != null
                     ? (column, value, group) => onFollowLink!(group.first, incoming: false)
                     : null,

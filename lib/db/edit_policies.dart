@@ -106,6 +106,7 @@ EditPolicy _policyFor(
     nullable: column.nullable,
     isGenerated: column.isGenerated,
     isIdentity: column.isIdentity,
+    hasDefault: column.defaultExpr != null,
     readOnly:
         pkColumns.isEmpty ||
         column.isGenerated ||

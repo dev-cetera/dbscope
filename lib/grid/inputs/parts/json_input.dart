@@ -4,11 +4,13 @@ class _JsonInput extends StatefulWidget {
   const _JsonInput({
     required this.value,
     required this.enabled,
+    required this.compact,
     required this.onChanged,
     this.focusNode,
   });
   final String? value;
   final bool enabled;
+  final bool compact;
   final ValueChanged<Object?> onChanged;
   final FocusNode? focusNode;
 
@@ -86,6 +88,7 @@ class _JsonInputState extends State<_JsonInput> {
         _RawTextInput(
           value: _text,
           enabled: widget.enabled,
+          compact: widget.compact,
           multiLine: true,
           monospace: true,
           hint: '{"key": "value"}',
@@ -97,23 +100,10 @@ class _JsonInputState extends State<_JsonInput> {
             widget.onChanged(text);
           },
           suffix: widget.enabled
-              ? MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Semantics(
-                    container: true,
-                    button: true,
-                    label: 'Format JSON',
-                    child: GestureDetector(
-                      onTap: _format,
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6.0),
-                        child: Tooltip(
-                          message: 'Format JSON',
-                          child: Icon(Icons.auto_fix_high, size: 14.0),
-                        ),
-                      ),
-                    ),
-                  ),
+              ? _InputIconAction(
+                  tooltip: 'Format JSON',
+                  icon: Icons.auto_fix_high,
+                  onTap: _format,
                 )
               : null,
         ),

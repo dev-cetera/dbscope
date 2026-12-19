@@ -4,12 +4,14 @@ class _DateInput extends StatefulWidget {
   const _DateInput({
     required this.value,
     required this.enabled,
+    required this.compact,
     required this.mode,
     required this.onChanged,
     this.focusNode,
   });
   final String? value;
   final bool enabled;
+  final bool compact;
   final CupertinoDatePickerMode mode;
   final ValueChanged<Object?> onChanged;
   final FocusNode? focusNode;
@@ -150,11 +152,18 @@ class _DateInputState extends State<_DateInput> {
     }
   }
 
+  void _setNow() {
+    if (!widget.enabled) return;
+    widget.onChanged(_format(DateTime.now()));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final nowLabel = widget.mode == CupertinoDatePickerMode.date ? 'Set to today' : 'Set to now';
     return _RawTextInput(
       value: widget.value,
       enabled: widget.enabled,
+      compact: widget.compact,
       monospace: true,
       hint: switch (widget.mode) {
         CupertinoDatePickerMode.date => 'YYYY-MM-DD',
@@ -164,25 +173,23 @@ class _DateInputState extends State<_DateInput> {
       },
       onChanged: widget.onChanged,
       focusNode: widget.focusNode,
-      suffix: MouseRegion(
-        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        child: Semantics(
-          container: true,
-          button: true,
-          enabled: widget.enabled,
-          label: 'Pick date',
-          child: GestureDetector(
-            onTap: _pick,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6.0),
-              child: Tooltip(
-                message: 'Pick date',
-                child: Icon(Icons.event, size: 14.0),
-              ),
-            ),
-          ),
-        ),
-      ),
+      suffix: widget.enabled
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _InputIconAction(
+                  tooltip: nowLabel,
+                  icon: Icons.schedule,
+                  onTap: _setNow,
+                ),
+                _InputIconAction(
+                  tooltip: 'Pick date',
+                  icon: Icons.event,
+                  onTap: _pick,
+                ),
+              ],
+            )
+          : null,
     );
   }
 }

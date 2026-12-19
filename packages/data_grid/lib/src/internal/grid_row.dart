@@ -26,6 +26,7 @@ class GridBodyRow<TypeTag> extends StatelessWidget {
     required this.pendingEdit,
     required this.onEditChanged,
     required this.onCommit,
+    required this.onCommitAndMove,
     required this.onCancelEdit,
   });
   final int rowIdx;
@@ -45,6 +46,7 @@ class GridBodyRow<TypeTag> extends StatelessWidget {
   final Object? pendingEdit;
   final ValueChanged<Object?> onEditChanged;
   final VoidCallback onCommit;
+  final void Function(int deltaCol) onCommitAndMove;
   final void Function() onCancelEdit;
 
   @override
@@ -83,6 +85,7 @@ class GridBodyRow<TypeTag> extends StatelessWidget {
               (editor?.canEdit(column) ?? false) ? () => onCellDoubleTap(rowIdx, viewIndex) : null,
           onEditChanged: onEditChanged,
           onCommit: onCommit,
+          onCommitAndMove: onCommitAndMove,
           onCancel: onCancelEdit,
         ),
       );

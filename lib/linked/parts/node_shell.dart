@@ -167,7 +167,8 @@ class _NodeShell extends StatefulWidget {
     required this.onDragEnd,
     required this.onTap,
     required this.onMount,
-    required this.onResizeUpdate,
+    required this.onResizeStart,
+    required this.onResizeWidth,
     required this.onResizeEnd,
     this.onActivate,
     this.onSecondaryTapDown,
@@ -187,9 +188,11 @@ class _NodeShell extends StatefulWidget {
   /// underlying row in a dedicated Table tab. null hides the button.
   final VoidCallback? onActivate;
 
-  /// Drag delta on the right-edge resize handle, expressed in canvas
-  /// (unscaled) pixels.
-  final void Function(double deltaCanvas) onResizeUpdate;
+  /// Lifecycle hooks for dragging the card's right-edge resize handle.
+  /// [onResizeWidth] receives the desired width in canvas pixels (computed
+  /// from start width + accumulated pointer travel so clamping never drifts).
+  final VoidCallback onResizeStart;
+  final void Function(double nextWidth) onResizeWidth;
   final VoidCallback onResizeEnd;
 
   @override
@@ -197,6 +200,11 @@ class _NodeShell extends StatefulWidget {
 }
 
 class _NodeShellState extends State<_NodeShell> {
+  var _resizeHovered = false;
+  var _resizing = false;
+  var _resizeStartWidth = 0.0;
+  var _resizeRawDelta = 0.0;
+
   @override
   void initState() {
     super.initState();
@@ -205,8 +213,15 @@ class _NodeShellState extends State<_NodeShell> {
     });
   }
 
+  void _endResize() {
+    if (!_resizing) return;
+    setState(() => _resizing = false);
+    widget.onResizeEnd();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     // Live-data mode kicks in once the row has loaded; until then we
     // keep schema labels so the card doesn't blink between two states
     // while the row request is in flight.
@@ -220,6 +235,7 @@ class _NodeShellState extends State<_NodeShell> {
       // matches a row card's purpose (one row, not a schema preview).
       showRowData: hasRow,
     );
+    final handleActive = _resizeHovered || _resizing;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -245,12 +261,31 @@ class _NodeShellState extends State<_NodeShell> {
           width: _kResizeHandleWidth,
           child: MouseRegion(
             cursor: SystemMouseCursors.resizeLeftRight,
+            onEnter: (_) => setState(() => _resizeHovered = true),
+            onExit: (_) => setState(() => _resizeHovered = false),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onPanUpdate: (details) => widget.onResizeUpdate(details.delta.dx),
-              onPanEnd: (_) => widget.onResizeEnd(),
-              onPanCancel: widget.onResizeEnd,
-              child: const SizedBox.expand(),
+              onPanStart: (_) {
+                _resizeStartWidth = widget.node.width;
+                _resizeRawDelta = 0.0;
+                setState(() => _resizing = true);
+                widget.onResizeStart();
+              },
+              onPanUpdate: (details) {
+                _resizeRawDelta += details.delta.dx;
+                widget.onResizeWidth(_resizeStartWidth + _resizeRawDelta);
+              },
+              onPanEnd: (_) => _endResize(),
+              onPanCancel: _endResize,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  width: handleActive ? 2.0 : 0.0,
+                  color: handleActive
+                      ? theme.colorScheme.primary.withValues(alpha: _resizing ? 0.95 : 0.6)
+                      : Colors.transparent,
+                ),
+              ),
             ),
           ),
         ),

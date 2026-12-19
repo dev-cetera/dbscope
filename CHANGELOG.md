@@ -2,6 +2,12 @@
 
 ---
 
+## 2026-12-20
+
+- Polish dragging, resizing, and responsiveness: pointer-anchored Resizable/VResizable with hover highlights, double-click column auto-fit and gutter row-height reset, Linked view trackpad pinch/pan and smooth card resize, instant 0 ms searchable/reference popovers, and batched Schema loading (2026-12-20)
+- Improve field editing: direct typing on NULL cells, one-click boolean toggle, searchable menus for long enums, Now/Today and UUID v4 buttons, Tab/Shift+Tab grid navigation, Shift+Enter newlines, and ReferencePicker in PropertyInspector and InsertRowDialog (2026-12-20)
+- Fix SqlEditor launch assertions (RenderBox not laid out and detached ScrollController) and keep QueryTabView mounted when toggling the history rail (2026-12-20)
+
 ## 2026-12-13
 
 - Audit fixes: merge key-flow/AI agent branch, fix agent/connection/metadata/picker/lifecycle bugs, and unify theme contrast, rounding, and controls (2026-12-13)

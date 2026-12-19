@@ -21,17 +21,26 @@ class SqlEditor extends StatefulWidget {
   State<SqlEditor> createState() => _SqlEditorState();
 }
 
+/// SQL-only [CodeController] that skips [CodeController.analyzeCode].
+///
+/// `CodeController`'s constructor calls `unawaited(analyzeCode())` with
+/// `DefaultLocalAnalyzer`, which completes on a microtask and calls
+/// `notifyListeners()` before `CodeField` has laid out its RenderBox or
+/// attached its ScrollController. `CodeField._onTextChanged` then calls
+/// `box.localToGlobal` and `_codeScroll.offset`, throwing both
+/// `RenderBox was not laid out` and `ScrollController not attached to any
+/// scroll views`. SQL tabs do not use named-section block analysis, so
+/// skipping `analyzeCode` avoids both launch assertions completely.
+class _SafeSqlCodeController extends CodeController {
+  _SafeSqlCodeController({super.text, super.language});
+
+  @override
+  Future<void> analyzeCode() async {}
+}
+
 class _SqlEditorState extends State<SqlEditor> {
   late final CodeController _controller;
 
-  // flutter_code_editor's CodeController.analyzeCode runs an async pass
-  // on every text change and on initial mount, then notifies listeners.
-  // The CodeField listens to the same controller and reads
-  // `localToGlobal` from inside its `_onTextChanged` to position the
-  // autocomplete popup — if our `addListener` callback runs *before*
-  // the CodeField has been laid out, the popup positioning hits an
-  // unlaid RenderBox and throws "RenderBox was not laid out". Wiring
-  // the onChanged listener after the first frame avoids that race.
   void _onControllerChanged() {
     if (!mounted) return;
     widget.onChanged(_controller.text);
@@ -40,7 +49,7 @@ class _SqlEditorState extends State<SqlEditor> {
   @override
   void initState() {
     super.initState();
-    _controller = CodeController(
+    _controller = _SafeSqlCodeController(
       text: widget.initialText,
       language: sql,
     );

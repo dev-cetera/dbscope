@@ -6,13 +6,17 @@ class _SmartTextInput extends StatefulWidget {
   const _SmartTextInput({
     required this.value,
     required this.enabled,
+    required this.compact,
     required this.multiLine,
     required this.onChanged,
+    this.hint,
     this.focusNode,
   });
   final String? value;
   final bool enabled;
+  final bool compact;
   final bool multiLine;
+  final String? hint;
   final ValueChanged<Object?> onChanged;
   final FocusNode? focusNode;
 
@@ -82,6 +86,8 @@ class _SmartTextInputState extends State<_SmartTextInput> {
     return _RawTextInput(
       value: widget.value,
       enabled: widget.enabled,
+      compact: widget.compact,
+      hint: widget.hint,
       multiLine: widget.multiLine,
       keyboardType: keyboard,
       prefix: icon == null
@@ -90,7 +96,9 @@ class _SmartTextInputState extends State<_SmartTextInput> {
               message: 'Detected: ${_labelFor(kind)}',
               child: icon,
             ),
-      suffix: widget.enabled
+      // Omit the kind-override icon inside tight inline grid cells so the
+      // cell keeps full width for the text itself.
+      suffix: widget.enabled && !widget.compact
           ? _SmartKindMenu(
               current: _override,
               detected: _detect(widget.value ?? ''),

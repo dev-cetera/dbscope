@@ -137,8 +137,10 @@ class EditPolicyCellEditor extends g.CellEditor<PgType> {
       policy: policy,
       value: editContext.value,
       // The grid keeps the pending value and commits it on Enter / Tab or
-      // when another cell is clicked.
+      // when another cell is clicked; discrete pickers (bool, enum) commit
+      // immediately via onQuickCommit.
       onChanged: editContext.onChanged,
+      onQuickCommit: editContext.onCommit,
       compact: editContext.compact,
       focusNode: editContext.focusNode,
     );

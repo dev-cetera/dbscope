@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
 import 'package:widgets/widgets.dart';
 
 import '../../catalog/pg_type.dart';
@@ -32,9 +33,11 @@ class ColumnInput extends StatefulWidget {
     required this.policy,
     required this.value,
     required this.onChanged,
+    this.onQuickCommit,
     this.enabled = true,
     this.compact = false,
     this.focusNode,
+    this.badge,
   });
 
   factory ColumnInput.forPolicy({
@@ -42,23 +45,31 @@ class ColumnInput extends StatefulWidget {
     required EditPolicy policy,
     required Object? value,
     required ValueChanged<Object?> onChanged,
+    ValueChanged<Object?>? onQuickCommit,
     bool enabled = true,
     bool compact = false,
     FocusNode? focusNode,
+    String? badge,
   }) {
     return ColumnInput(
       key: key,
       policy: policy,
       value: value,
       onChanged: onChanged,
+      onQuickCommit: onQuickCommit,
       enabled: enabled,
       compact: compact,
       focusNode: focusNode,
+      badge: badge,
     );
   }
   final EditPolicy policy;
   final Object? value;
   final ValueChanged<Object?> onChanged;
+
+  /// Optional one-click commit hook for discrete pickers (booleans, enums) in
+  /// inline grid editing. When set, picking a value commits right away.
+  final ValueChanged<Object?>? onQuickCommit;
   final bool enabled;
 
   /// When true, drops the column-name / type / NULL header row and the
@@ -70,6 +81,10 @@ class ColumnInput extends StatefulWidget {
   /// Attached to the input itself, so an owner like the grid can focus it.
   final FocusNode? focusNode;
 
+  /// Optional status badge next to the column name in non-compact mode
+  /// (e.g. `required` or `default` in the Insert row dialog).
+  final String? badge;
+
   @override
   State<ColumnInput> createState() => _ColumnInputState();
 }
@@ -77,12 +92,27 @@ class ColumnInput extends StatefulWidget {
 class _ColumnInputState extends State<ColumnInput> {
   var _isNull = false;
   Object? _lastNonNullValue;
+  FocusNode? _ownedFocusNode;
+
+  FocusNode get _effectiveFocusNode =>
+      widget.focusNode ??
+      (_ownedFocusNode ??= FocusNode(debugLabel: 'col-${widget.policy.column}'));
 
   @override
   void initState() {
     super.initState();
-    _isNull = widget.policy.nullable && widget.value == null;
+    // In compact inline editing, never trap a NULL cell behind a read-only
+    // placeholder: open directly into the live input so the user can type or
+    // pick immediately. The NULL toggle button stays visible to set NULL
+    // explicitly.
+    _isNull = !widget.compact && widget.policy.nullable && widget.value == null;
     _lastNonNullValue = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _ownedFocusNode?.dispose();
+    super.dispose();
   }
 
   @override
@@ -92,7 +122,7 @@ class _ColumnInputState extends State<ColumnInput> {
       if (widget.value != null) {
         _isNull = false;
         _lastNonNullValue = widget.value;
-      } else if (widget.policy.nullable) {
+      } else if (!widget.compact && widget.policy.nullable) {
         _isNull = true;
       }
     }
@@ -106,6 +136,11 @@ class _ColumnInputState extends State<ColumnInput> {
         widget.onChanged(null);
       } else {
         widget.onChanged(_lastNonNullValue);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _effectiveFocusNode.canRequestFocus) {
+            _effectiveFocusNode.requestFocus();
+          }
+        });
       }
     });
   }
@@ -115,26 +150,34 @@ class _ColumnInputState extends State<ColumnInput> {
     final policy = widget.policy;
     final palette = AppPalette.of(context);
     final disabled = !widget.enabled || _isNull;
-    final field = _ColumnInputField(
-      policy: policy,
-      value: widget.value,
-      enabled: !disabled,
-      onChanged: widget.onChanged,
-      focusNode: widget.focusNode,
+    final field = FieldName(
+      policy.column,
+      child: _ColumnInputField(
+        policy: policy,
+        value: widget.value,
+        enabled: !disabled,
+        compact: widget.compact,
+        onChanged: widget.onChanged,
+        onQuickCommit: widget.onQuickCommit,
+        focusNode: _effectiveFocusNode,
+      ),
+    );
+    final nullPlaceholder = _NullPlaceholder(
+      onTap: widget.enabled ? () => _setNull(false) : null,
     );
 
     if (widget.compact) {
       // Inline cell-edit form: no header row, no bottom padding. The
       // NULL toggle (if applicable) sits to the right of the input
       // instead of above.
-      final input = _isNull ? const _NullPlaceholder() : field;
+      final input = _isNull ? nullPlaceholder : field;
       if (!policy.nullable) return input;
       return Row(
         children: [
           Expanded(child: input),
           const SizedBox(width: 4.0),
           _NullButton(
-            isNull: _isNull,
+            isNull: _isNull || widget.value == null,
             enabled: widget.enabled,
             onToggle: () => _setNull(!_isNull),
           ),
@@ -142,6 +185,7 @@ class _ColumnInputState extends State<ColumnInput> {
       );
     }
 
+    final badge = widget.badge;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10.0),
       child: Column(
@@ -150,10 +194,23 @@ class _ColumnInputState extends State<ColumnInput> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  '${policy.column} ',
-                  style: palette.boldText,
-                  overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        policy.column,
+                        style: palette.boldText,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (badge != null) ...[
+                      const SizedBox(width: 6.0),
+                      _ColumnBadge(
+                        label: badge,
+                        accent: badge == 'required',
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Text(
@@ -176,7 +233,7 @@ class _ColumnInputState extends State<ColumnInput> {
             ],
           ),
           const SizedBox(height: 3.0),
-          if (_isNull) const _NullPlaceholder() else field,
+          if (_isNull) nullPlaceholder else field,
         ],
       ),
     );
@@ -190,14 +247,20 @@ class _ColumnInputField extends StatelessWidget {
     required this.policy,
     required this.value,
     required this.enabled,
+    required this.compact,
     required this.onChanged,
+    required this.onQuickCommit,
     required this.focusNode,
   });
   final EditPolicy policy;
   final Object? value;
   final bool enabled;
+  final bool compact;
   final ValueChanged<Object?> onChanged;
+  final ValueChanged<Object?>? onQuickCommit;
   final FocusNode? focusNode;
+
+  static const _uuid = Uuid();
 
   @override
   Widget build(BuildContext context) {
@@ -208,12 +271,14 @@ class _ColumnInputField extends StatelessWidget {
     final asString = raw == null
         ? null
         : (raw is String ? raw : '${DriverValueTextRegistry.instance.inputTextOf(raw)}');
+    final nullHint = compact && policy.nullable && raw == null ? 'NULL' : null;
     if (policy.enumValues != null && policy.enumValues!.isNotEmpty) {
       return _EnumInput(
         values: policy.enumValues!,
         value: asString,
         enabled: enabled,
-        onChanged: onChanged,
+        compact: compact,
+        onChanged: onQuickCommit ?? onChanged,
         focusNode: focusNode,
       );
     }
@@ -222,7 +287,8 @@ class _ColumnInputField extends StatelessWidget {
         return _BoolInput(
           value: raw is bool ? raw : _parseBool(asString),
           enabled: enabled,
-          onChanged: onChanged,
+          compact: compact,
+          onChanged: onQuickCommit ?? onChanged,
           focusNode: focusNode,
         );
       case PgType.int2:
@@ -231,6 +297,8 @@ class _ColumnInputField extends StatelessWidget {
         return _NumberInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
+          hintOverride: nullHint,
           allowDecimal: false,
           onChanged: onChanged,
           focusNode: focusNode,
@@ -241,6 +309,8 @@ class _ColumnInputField extends StatelessWidget {
         return _NumberInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
+          hintOverride: nullHint,
           allowDecimal: true,
           onChanged: onChanged,
           focusNode: focusNode,
@@ -250,6 +320,7 @@ class _ColumnInputField extends StatelessWidget {
         return _JsonInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
           onChanged: onChanged,
           focusNode: focusNode,
         );
@@ -257,6 +328,7 @@ class _ColumnInputField extends StatelessWidget {
         return _DateInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
           mode: CupertinoDatePickerMode.date,
           onChanged: onChanged,
           focusNode: focusNode,
@@ -265,6 +337,7 @@ class _ColumnInputField extends StatelessWidget {
         return _DateInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
           mode: CupertinoDatePickerMode.time,
           onChanged: onChanged,
           focusNode: focusNode,
@@ -274,6 +347,7 @@ class _ColumnInputField extends StatelessWidget {
         return _DateInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
           mode: CupertinoDatePickerMode.dateAndTime,
           onChanged: onChanged,
           focusNode: focusNode,
@@ -284,6 +358,8 @@ class _ColumnInputField extends StatelessWidget {
         return _SmartTextInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
+          hint: nullHint,
           multiLine: policy.multiLine,
           onChanged: onChanged,
           focusNode: focusNode,
@@ -292,10 +368,18 @@ class _ColumnInputField extends StatelessWidget {
         return _RawTextInput(
           value: asString,
           enabled: enabled,
-          hint: '00000000-0000-0000-0000-000000000000',
+          compact: compact,
+          hint: nullHint ?? '00000000-0000-0000-0000-000000000000',
           monospace: true,
           onChanged: onChanged,
           focusNode: focusNode,
+          suffix: enabled
+              ? _InputIconAction(
+                  tooltip: 'Generate UUID v4',
+                  icon: Icons.casino_outlined,
+                  onTap: () => onChanged(_uuid.v4()),
+                )
+              : null,
         );
       case PgType.interval:
       case PgType.bytea:
@@ -304,6 +388,8 @@ class _ColumnInputField extends StatelessWidget {
         return _RawTextInput(
           value: asString,
           enabled: enabled,
+          compact: compact,
+          hint: nullHint,
           multiLine: policy.multiLine,
           onChanged: onChanged,
           focusNode: focusNode,

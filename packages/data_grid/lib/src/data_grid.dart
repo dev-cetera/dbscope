@@ -456,11 +456,50 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
     if (mounted) setState(() {});
   }
 
-  void _onGutterResize(int rowIndex, double delta) {
-    final current = _heightFor(rowIndex);
-    final next = (current + delta).clamp(_kMinRowHeight, _kMaxRowHeight);
-    _applySetRowHeight(rowIndex, next);
-    widget.onRowHeightChanged?.call(rowIndex, next);
+  void _onGutterResize(int rowIndex, double targetHeight) {
+    _applySetRowHeight(rowIndex, targetHeight);
+  }
+
+  void _onGutterResizeEnd(int rowIndex) {
+    widget.onRowHeightChanged?.call(rowIndex, _heightFor(rowIndex));
+  }
+
+  void _onGutterResizeReset(int rowIndex) {
+    _applySetRowHeight(rowIndex, null);
+    widget.onRowHeightChanged?.call(rowIndex, _heightFor(rowIndex));
+  }
+
+  /// Auto-fits a column to its header and the first 200 loaded rows on
+  /// double-clicking its resize handle.
+  void _onAutoFitColumn(int originalIndex, GridStyle style) {
+    if (originalIndex < 0 || originalIndex >= _currentData.columns.length) return;
+    final spec = _currentData.columns[originalIndex];
+    double measure(String text, TextStyle textStyle) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: textStyle),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      return painter.width;
+    }
+
+    var best = measure(spec.name, style.headerTitleStyle) + 34.0;
+    if (spec.typeLabel.isNotEmpty) {
+      final typeWidth = measure(spec.typeLabel, style.headerSubtitleStyle) + 20.0;
+      if (typeWidth > best) best = typeWidth;
+    }
+    final sampleCount = _currentData.rows.length.clamp(0, 200);
+    for (var i = 0; i < sampleCount; i++) {
+      final row = _currentData.rows[i];
+      if (originalIndex >= row.length) continue;
+      final value = row[originalIndex];
+      final text = value == null ? 'NULL' : '$value';
+      final firstLine = text.contains('\n') ? text.split('\n').first : text;
+      final preview = firstLine.length > 120 ? firstLine.substring(0, 120) : firstLine;
+      final width = measure(preview, style.cellTextStyle) + 24.0;
+      if (width > best) best = width;
+    }
+    _model.setColumnWidth(originalIndex, best.clamp(72.0, 560.0));
   }
 
   void _applyUpdateCell(int rowIndex, String column, Object? value) {
@@ -660,6 +699,38 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
     widget.onCellEdit!(GridEditEvent(row, spec.name, oldValue, newValue));
   }
 
+  void _commitAndMove(int deltaColumn) {
+    final row = _model.editingRow;
+    final column = _model.editingCol;
+    _commitEdit();
+    if (row == null || column == null) return;
+    _moveLinearFrom(row, column, deltaColumn);
+  }
+
+  void _moveLinear(int deltaColumn) {
+    final selection = _model.selection;
+    if (selection == null) {
+      if (_currentData.rows.isNotEmpty && _model.order.isNotEmpty) {
+        _model.selectSingle(0, 0);
+      }
+      return;
+    }
+    _moveLinearFrom(selection.focusRow, selection.focusCol, deltaColumn);
+  }
+
+  /// Advances cell focus horizontally, wrapping across row boundaries so Tab
+  /// and Shift+Tab walk cells like a spreadsheet.
+  void _moveLinearFrom(int row, int column, int deltaColumn) {
+    final columnCount = _model.order.length;
+    final rowCount = _currentData.rows.length;
+    if (columnCount == 0 || rowCount == 0) return;
+    final flat = (row * columnCount + column + deltaColumn).clamp(0, rowCount * columnCount - 1);
+    final nextRow = flat ~/ columnCount;
+    final nextColumn = flat % columnCount;
+    _model.selectSingle(nextRow, nextColumn);
+    _scrollCellIntoView(nextRow, nextColumn);
+  }
+
   void _onCancelEdit() {
     _model.endEdit();
     _gridFocus.requestFocus();
@@ -770,6 +841,8 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
       const SingleActivator(LogicalKeyboardKey.arrowRight): const _MoveIntent(0, 1),
       const SingleActivator(LogicalKeyboardKey.arrowUp): const _MoveIntent(-1, 0),
       const SingleActivator(LogicalKeyboardKey.arrowDown): const _MoveIntent(1, 0),
+      const SingleActivator(LogicalKeyboardKey.tab): const _StepIntent(1),
+      const SingleActivator(LogicalKeyboardKey.tab, shift: true): const _StepIntent(-1),
       const SingleActivator(LogicalKeyboardKey.keyC, meta: true): const _CopyIntent(),
       const SingleActivator(LogicalKeyboardKey.keyC, control: true): const _CopyIntent(),
       const SingleActivator(LogicalKeyboardKey.keyA, meta: true): const _SelectAllIntent(),
@@ -782,6 +855,13 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
         _model,
         onInvoke: (intent) {
           _onKeyMove(intent.deltaRow, intent.deltaColumn);
+          return null;
+        },
+      ),
+      _StepIntent: _NotWhileEditingAction<_StepIntent>(
+        _model,
+        onInvoke: (intent) {
+          _moveLinear(intent.delta);
           return null;
         },
       ),
@@ -848,6 +928,7 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
                     sortDescending: _sortDescending,
                     onSortToggle: widget.onSort == null ? null : _onSortToggle,
                     onWidthChanged: _onWidthChanged,
+                    onAutoFitColumn: (originalIndex) => _onAutoFitColumn(originalIndex, style),
                     onReorder: _onReorder,
                     headerBuilder: widget.headerBuilder,
                   ),
@@ -889,6 +970,7 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
                                 pendingEdit: _pendingEdit,
                                 onEditChanged: (value) => _pendingEdit = value,
                                 onCommit: _commitEdit,
+                                onCommitAndMove: _commitAndMove,
                                 onCancelEdit: _onCancelEdit,
                               );
                             },
@@ -927,7 +1009,9 @@ class _DataGridState<TypeTag> extends State<DataGrid<TypeTag>> {
             }
             _gridFocus.requestFocus();
           },
-          onRowResizeDelta: _onGutterResize,
+          onRowResize: _onGutterResize,
+          onRowResizeEnd: _onGutterResizeEnd,
+          onRowResizeReset: _onGutterResizeReset,
         ),
         Expanded(child: body),
       ],
@@ -1033,6 +1117,11 @@ class _MoveIntent extends Intent {
   final int deltaColumn;
 }
 
+class _StepIntent extends Intent {
+  const _StepIntent(this.delta);
+  final int delta;
+}
+
 class _CopyIntent extends Intent {
   const _CopyIntent();
 }
@@ -1079,8 +1168,8 @@ class _LoadingOverlay extends StatelessWidget {
 }
 
 /// Sticky row-index gutter on the left of the grid. Click selects the
-/// whole row, drag extends row selection, dragging the bottom 4 px of
-/// any cell fires [onRowResizeDelta] so the caller can grow row height.
+/// whole row, drag extends row selection, dragging the bottom edge of
+/// any cell fires [onRowResize] so the caller can grow row height.
 class _GutterColumn extends StatelessWidget {
   const _GutterColumn({
     required this.style,
@@ -1090,7 +1179,9 @@ class _GutterColumn extends StatelessWidget {
     required this.scrollController,
     required this.selection,
     required this.onSelectRow,
-    required this.onRowResizeDelta,
+    required this.onRowResize,
+    required this.onRowResizeEnd,
+    required this.onRowResizeReset,
   });
   final GridStyle style;
   final double headerHeight;
@@ -1099,7 +1190,9 @@ class _GutterColumn extends StatelessWidget {
   final ScrollController scrollController;
   final CellRange? selection;
   final void Function(int row, {required bool extend}) onSelectRow;
-  final void Function(int rowIdx, double delta) onRowResizeDelta;
+  final void Function(int rowIdx, double targetHeight) onRowResize;
+  final void Function(int rowIdx) onRowResizeEnd;
+  final void Function(int rowIdx) onRowResizeReset;
 
   @override
   Widget build(BuildContext context) {
@@ -1141,7 +1234,9 @@ class _GutterColumn extends StatelessWidget {
                     style: style,
                     isSelected: isSelected,
                     onTap: ({required extend}) => onSelectRow(i, extend: extend),
-                    onResizeDelta: (delta) => onRowResizeDelta(i, delta),
+                    onResize: (targetHeight) => onRowResize(i, targetHeight),
+                    onResizeEnd: () => onRowResizeEnd(i),
+                    onResizeReset: () => onRowResizeReset(i),
                   );
                 },
               ),
@@ -1153,53 +1248,96 @@ class _GutterColumn extends StatelessWidget {
   }
 }
 
-class _GutterCell extends StatelessWidget {
+class _GutterCell extends StatefulWidget {
   const _GutterCell({
     required this.rowIndex,
     required this.height,
     required this.style,
     required this.isSelected,
     required this.onTap,
-    required this.onResizeDelta,
+    required this.onResize,
+    required this.onResizeEnd,
+    required this.onResizeReset,
   });
   final int rowIndex;
   final double height;
   final GridStyle style;
   final bool isSelected;
   final void Function({required bool extend}) onTap;
-  final ValueChanged<double> onResizeDelta;
+  final ValueChanged<double> onResize;
+  final VoidCallback onResizeEnd;
+  final VoidCallback onResizeReset;
+
+  @override
+  State<_GutterCell> createState() => _GutterCellState();
+}
+
+class _GutterCellState extends State<_GutterCell> {
+  var _startHeight = 0.0;
+  var _startY = 0.0;
+  var _hovered = false;
+  var _dragging = false;
+  Offset? _downPos;
+  Timer? _doubleClickWindow;
+
+  @override
+  void dispose() {
+    _doubleClickWindow?.cancel();
+    super.dispose();
+  }
+
+  void _onDividerPointerDown(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.mouse && event.buttons != kPrimaryButton) return;
+    _downPos = event.position;
+  }
+
+  void _onDividerPointerUp(PointerUpEvent event) {
+    final down = _downPos;
+    _downPos = null;
+    if (down == null) return;
+    if ((event.position - down).distance > kTouchSlop) return;
+    final window = _doubleClickWindow;
+    if (window != null && window.isActive) {
+      window.cancel();
+      _doubleClickWindow = null;
+      widget.onResizeReset();
+      return;
+    }
+    _doubleClickWindow = Timer(kDoubleTapTimeout, () {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    final background = isSelected ? style.accentSoft : style.headerBackground;
-    final foreground = isSelected ? style.textColor : style.mutedTextColor;
+    final background = widget.isSelected ? widget.style.accentSoft : widget.style.headerBackground;
+    final foreground = widget.isSelected ? widget.style.textColor : widget.style.mutedTextColor;
+    final active = _hovered || _dragging;
     return Stack(
       children: [
         // Read as `button "Row 12"`, apart from the data cells beside it.
         Semantics(
           container: true,
           button: true,
-          selected: isSelected,
+          selected: widget.isSelected,
           label: 'Row',
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
               final shift = HardwareKeyboard.instance.isShiftPressed;
-              onTap(extend: shift);
+              widget.onTap(extend: shift);
             },
             child: Container(
-              height: height,
+              height: widget.height,
               decoration: BoxDecoration(
                 color: background,
                 border: Border(
-                  right: BorderSide(color: style.cellBorder),
-                  bottom: BorderSide(color: style.cellBorder, width: 0.5),
+                  right: BorderSide(color: widget.style.cellBorder),
+                  bottom: BorderSide(color: widget.style.cellBorder, width: 0.5),
                 ),
               ),
               alignment: Alignment.center,
               child: Text(
-                '${rowIndex + 1}',
-                style: style.headerSubtitleStyle.copyWith(color: foreground),
+                '${widget.rowIndex + 1}',
+                style: widget.style.headerSubtitleStyle.copyWith(color: foreground),
               ),
             ),
           ),
@@ -1211,9 +1349,41 @@ class _GutterCell extends StatelessWidget {
           height: _kResizeHotZone,
           child: MouseRegion(
             cursor: SystemMouseCursors.resizeRow,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onVerticalDragUpdate: (details) => onResizeDelta(details.delta.dy),
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _onDividerPointerDown,
+              onPointerUp: _onDividerPointerUp,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragStart: (details) {
+                  _startHeight = widget.height;
+                  _startY = details.globalPosition.dy;
+                  setState(() => _dragging = true);
+                },
+                onVerticalDragUpdate: (details) {
+                  _doubleClickWindow?.cancel();
+                  widget.onResize(_startHeight + details.globalPosition.dy - _startY);
+                },
+                onVerticalDragEnd: (_) {
+                  setState(() => _dragging = false);
+                  widget.onResizeEnd();
+                },
+                onVerticalDragCancel: () {
+                  setState(() => _dragging = false);
+                  widget.onResizeEnd();
+                },
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: active ? 2.0 : 0.0,
+                    color: active
+                        ? widget.style.accent.withValues(alpha: _dragging ? 0.95 : 0.6)
+                        : Colors.transparent,
+                  ),
+                ),
+              ),
             ),
           ),
         ),

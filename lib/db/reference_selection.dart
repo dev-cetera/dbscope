@@ -4,6 +4,7 @@
 // optimistic-concurrency guard) as a typed one.
 
 import '../catalog/column_reference.dart';
+import 'dml.dart';
 import 'pg_array_literal.dart';
 
 sealed class ReferenceSelection {
@@ -56,7 +57,7 @@ final class OneReference extends ReferenceSelection {
   final Object key;
 
   @override
-  Object? get editValue => key;
+  Object? get editValue => key == '' ? const ExplicitText('') : key;
 }
 
 /// The keys of a multi-choice (array) column, in order. Empty is the empty

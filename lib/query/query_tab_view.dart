@@ -402,16 +402,14 @@ class _QueryTabViewState extends State<QueryTabView> {
             AppState.instance.notifyChange();
           },
         ),
-        // Editor + grid live in a flat Column when the history rail is
-        // closed (matches the original layout depth — flutter_code_editor
-        // races during async analyzeCode if its RenderBox isn't laid out
-        // by the time the first notification fires). When the rail is
-        // open, wrap in a Row.
-        if (tab.historyRailOpen)
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+        // Keep `_EditorAndGrid` inside the same `Row` whether the history
+        // rail is open or closed so toggling the rail never unmounts the
+        // SQL editor or discards its cursor, focus, or result grid state.
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (tab.historyRailOpen) ...[
                 SizedBox(
                   width: _historyRailWidth,
                   child: _HistoryRail(
@@ -424,24 +422,17 @@ class _QueryTabViewState extends State<QueryTabView> {
                   ),
                 ),
                 const VerticalDivider(width: 1.0, thickness: 1.0),
-                Expanded(
-                  child: _EditorAndGrid(
-                    tab: tab,
-                    onRun: _run,
-                    onRowSelected: _selectRow,
-                  ),
-                ),
               ],
-            ),
-          )
-        else
-          Expanded(
-            child: _EditorAndGrid(
-              tab: tab,
-              onRun: _run,
-              onRowSelected: _selectRow,
-            ),
+              Expanded(
+                child: _EditorAndGrid(
+                  tab: tab,
+                  onRun: _run,
+                  onRowSelected: _selectRow,
+                ),
+              ),
+            ],
           ),
+        ),
       ],
     );
   }

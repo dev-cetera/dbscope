@@ -63,11 +63,12 @@ Future<T?> showSearchableMenu<T>({
     0.0,
     (screen.height - maxHeight).clamp(0.0, screen.height),
   );
-  return showDialog<T>(
+  return showGeneralDialog<T>(
     context: context,
     barrierColor: Colors.transparent,
-    builder:
-        (_) => _SearchablePopup<T>(
+    transitionDuration: Duration.zero,
+    pageBuilder:
+        (_, _, _) => _SearchablePopup<T>(
           anchor: Offset(x, y),
           items: items,
           hint: hint,
